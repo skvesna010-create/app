@@ -6225,12 +6225,12 @@ function quickObj(pre, done){ pre = pre || {}; var f = { addr:'', jk:'', cn:'', 
   var prs = prorabsOf(), prS = sel(f, 'pr', [['', '— кто ведёт —']].concat(prs.map(function(c){ return [c.id, c.name]; })));
   var box = dlg('Объект без сметы', [h('small', { class:'muted', text:'Для объекта, которого ещё нет в программе: чтобы вести по нему отчёты, фото и видео. Смету можно добавить позже.' }),
     field('Адрес', inp(f, 'addr', 'text', null, { placeholder:'ул. Репина, 105, кв. 12' })), h('div', { class:'grid2' }, [field('ЖК', inp(f, 'jk', 'text', null, { placeholder:'ЖК «Солнечный»' })), field('Что делаем', sel(f, 'what', ['Квартира под ключ', 'Санузел под ключ', 'Частичный ремонт', 'Другое']))]),
-    h('div', { class:'grid2' }, [field('Клиент', inp(f, 'cn', 'text', null, { placeholder:'Имя' })), field('Телефон клиента', inp(f, 'cp', 'tel', null, { placeholder:'+7 …' }))]), field('Прораб', prS),
+    h('div', { class:'grid2' }, [field('Клиент', inp(f, 'cn', 'text', null, { placeholder:'Имя' })), field('Телефон клиента', inp(f, 'cp', 'tel', null, { placeholder:'+7 …' }))]), field('Прораб', prS), h('label', { class:'chk' }, [(function(){ var x = h('input', { type:'checkbox' }); x.checked = true; f.here = true; x.onchange = function(){ f.here = x.checked; }; return x; })(), 'Я сейчас на объекте — запомнить место (по нему проверяются фото и видео)']),
     h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Отмена', 'lt', function(){ box.remove(); }), btn('check', 'Создать объект', '', function(){
       if (!f.addr.trim()) return toast('Впишите адрес');
-      var c = newClient(f.cn.trim() || 'Клиент', f.cp.trim()); c.addr = f.addr.trim();
-      var o = { id:uid(), num:S.set.num++, name:f.addr.trim() + ' · ' + f.what, cid:c.id, addr:f.addr.trim(), jk:f.jk.trim(), status:'В работе', at:today(), disc:0, rooms:[], stages:D.stages.map(function(s){ return { id:uid(), name:s[0], pct:s[1], plan:'', done:false, paid:false }; }), pays:[], prorab:f.pr, note:'', quick:1 };
-      S.objs.unshift(o); logA('Объект без сметы №' + o.num + ' — ' + o.addr); save(); box.remove(); toast('Объект №' + o.num + ' создан'); if (done) done(o); })])]);
+      var c = can('crm') ? newClient(f.cn.trim() || 'Клиент', f.cp.trim()) : null; if (c) c.addr = f.addr.trim();
+      var o = { id:uid(), num:S.set.num++, name:f.addr.trim() + ' · ' + f.what, cid:c ? c.id : '', cname:f.cn.trim(), cphone:f.cp.trim(), addr:f.addr.trim(), jk:f.jk.trim(), status:'В работе', at:today(), disc:0, rooms:[], stages:D.stages.map(function(s){ return { id:uid(), name:s[0], pct:s[1], plan:'', done:false, paid:false }; }), pays:[], prorab:f.pr, note:'', quick:1 };
+      if (typeof objGeoAsk === 'function') objGeoAsk(o, f.here); S.objs.unshift(o); logA('Объект без сметы №' + o.num + ' — ' + o.addr); save(); box.remove(); toast('Объект №' + o.num + ' создан'); if (done) done(o); })])]);
 }
 
 /* кабинет: объекты человека с отчётами и видео. Свой — «Мои объекты»; руководитель выбирает любого */
@@ -6292,9 +6292,9 @@ var goPr0 = go; go = function(){ try { if (S.org && S.org.pos) S.org.pos.forEach
 var GUIDE = {
   prorab:['Прораб', [
     ['Мой день', ['До 9:00 — на объекте или на связи. Открыть «Мои объекты»: блок «Сегодня» показывает, что нужно сделать.', 'В течение дня — объезд объектов, приёмка узлов, решение вопросов бригады.', 'До 20:00 — отчёт по КАЖДОМУ объекту, где сегодня работали. В 19:00 придёт напоминание, если отчёта нет, в 20:30 руководитель видит, кто не сдал.', 'Задачи в ленте: «Взял в работу» → сделал → «Сделано» с фото. Задача без отметки считается невыполненной.']],
-    ['Как сдать отчёт', ['«Мои объекты» → у нужного объекта кнопка «Отчёт».', 'Отметить чек-лист: работы по графику, чисто, материалов хватает на 2 дня.', 'Написать коротко: что сделано сегодня, сколько людей, что мешает, что нужно (материал, решение заказчика).', 'Приложить 5–10 фото (как снимать — ниже). Видео можно, до 30 МБ.', 'Есть скрытые работы (трубы, проводка, гидроизоляция) — поставить галочку «Есть скрытые работы»: их надо принять до закрытия.', 'Нажать «Отправить отчёт». Руководитель нажмёт «Отчёт принят» или напишет комментарий — ответить на него в той же записи.']],
-    ['Как фотографировать', ['Телефон горизонтально, объектив протереть, свет включить.', 'Каждая комната — общий план от двери, весь пол и стены в кадре.', 'Узлы крупно: углы, примыкания, швы плитки, выводы труб и розеток.', 'Скрытые работы — до закрытия: с рулеткой или уровнем в кадре, чтобы были видны размеры и уклон.', 'Проблема — фото проблемы и рядом общий план, чтобы было понятно, где это.', 'Не снимать: лица, документы, номер квартиры, вещи заказчика.']],
-    ['Как снимать видео (6 на объект)', ['Шесть обязательных: 1 Старт, 2 Демонтаж, 3 Инженерия, 4 Черновые, 5 Чистовые, 6 Финал. Плюс дополнительные — интересный узел, «как правильно» — идут в бонус.', 'Начать словами: «Компания Домилия, ремонт квартир в Екатеринбурге. ЖК такой-то, квартира такая-то площадь».', 'Телефон горизонтально, идти медленно, полный проход по всем комнатам, 2–5 минут.', 'Комментировать: что сделано, как и почему так правильно. На старте — что будем делать, на финале — что сделали.', 'Без лиц, без адреса и номера квартиры, без документов. ЖК называть можно.', 'Оригинал — директору в MAX файлом (не сжатым). В программе: «Мои объекты» → «Видео» → выбрать какое → отметить чек-лист, приложить короткий фрагмент или кадр.']],
+    ['Как сдать отчёт', ['«Мои объекты» → у нужного объекта кнопка «Отчёт».', 'Отметить чек-лист: работы по графику, чисто, материалов хватает на 2 дня.', 'Написать коротко: что сделано сегодня, сколько людей, что мешает, что нужно (материал, решение заказчика).', 'Нажать «Снять фото» или «Снять видео» — камера откроется в программе. 5–10 фото. Из галереи загрузить нельзя: на каждом снимке дата, время, объект и место, и программа сверяет место с объектом.', 'Есть скрытые работы (трубы, проводка, гидроизоляция) — поставить галочку «Есть скрытые работы»: их надо принять до закрытия.', 'Нажать «Отправить отчёт». Руководитель нажмёт «Отчёт принят» или напишет комментарий — ответить на него в той же записи.']],
+    ['Как фотографировать', ['Снимать только самому, на объекте, камерой в программе. Фото, присланное бригадой, в отчёт не попадёт. Включите геолокацию для браузера.', 'Телефон горизонтально, объектив протереть, свет включить.', 'Каждая комната — общий план от двери, весь пол и стены в кадре.', 'Узлы крупно: углы, примыкания, швы плитки, выводы труб и розеток.', 'Скрытые работы — до закрытия: с рулеткой или уровнем в кадре, чтобы были видны размеры и уклон.', 'Проблема — фото проблемы и рядом общий план, чтобы было понятно, где это.', 'Не снимать: лица, документы, номер квартиры, вещи заказчика.']],
+    ['Как снимать видео (6 на объект)', ['Шесть обязательных: 1 Старт, 2 Демонтаж, 3 Инженерия, 4 Черновые, 5 Чистовые, 6 Финал. Плюс дополнительные — интересный узел, «как правильно» — идут в бонус.', 'Начать словами: «Компания Домилия, ремонт квартир в Екатеринбурге. ЖК такой-то, квартира такая-то площадь».', 'Телефон горизонтально, идти медленно, полный проход по всем комнатам, 2–5 минут.', 'Комментировать: что сделано, как и почему так правильно. На старте — что будем делать, на финале — что сделали.', 'Без лиц, без адреса и номера квартиры, без документов. ЖК называть можно.', 'В программе: «Мои объекты» → «Видео» → выбрать какое → «Снять видео» (до 1,5 минуты, с датой и местом на кадре). Полную версию — директору в MAX файлом.']],
     ['Материалы', ['Пятница до 15:00 — основная заявка на всю следующую неделю по каждому объекту. Напоминание придёт в 10:00.', 'Среда до 12:00 — дозаказ, если до пятницы чего-то не хватит. Напоминание придёт в 9:00. Если хватает — «Сделано», «хватает».', 'В заявке: наименование, количество с запасом, объект, к какому дню. Расходники не забывать: клей, грунт, затирка, мешки, плёнка.', 'Купил сам — «Создать» → «Чек или расход», фото чека обязательно.']],
     ['Если что-то случилось', ['Авария, протечка, травма, конфликт с соседями — «Создать» → «Срочно» и сразу звонок руководителю.', 'Заказчик просит доп. работу — не обещать цену и срок: «Это оформит менеджер, передам сейчас». Задача менеджеру в ленте.', 'Бригада не вышла или срывает срок — «Срочно» руководителю с объектом и причиной.', 'Не знаешь, как правильно сделать узел — сначала спроси, потом делай.']]]],
   pm:['Менеджер', [
@@ -6305,6 +6305,7 @@ var GUIDE = {
   lead:['Руководитель', [
     ['Каждый день', ['Утром — «Лента»: срочные, чеки на согласование, задачи на проверке.', 'Вечером после 20:30 — «Мои объекты» без выбора сотрудника: сводка «Кто что забыл». Придёт и уведомление.', 'Отчёты прорабов — открыть, посмотреть фото, нажать «Отчёт принят» или написать замечание.', 'Видео — принять или вернуть на переснятие. От видео зависит бонус прораба.']],
     ['Каждую неделю', ['Пятница после 15:00 — все заявки на материал отправлены? Если нет — у прораба висит задача.', 'Объекты без прораба — назначить (видно в сводке).', 'Рейтинг продаж и итоги по объектам — «Команда».']],
+    ['Проверка прорабов', ['Фото и видео в отчётах снимаются только камерой в программе, на кадре — дата, время, объект и координаты.', 'Если снято дальше 150 м от объекта — в отчёте красная строка «сняты не на объекте», в сводке — колонка «Фото не на объекте».', 'Точку объекта прораб задаёт при создании («Я сейчас на объекте») или в «Журнале» объекта. Сбросить точку может только руководитель.']],
     ['Новый сотрудник', ['«Команда» → «Люди» → свободная должность → «Добавить». Программа предложит роль и права.', 'Выдать приглашение: человек сам задаёт пароль.', 'Попросить открыть «Памятку» и пройти её в первый день.', 'Тестовую или ошибочную запись — «Удалить». Ушёл человек — «Уволить»: вход отключится, история останется.']]]],
   client:['Общение с клиентом', [
     ['Где общаемся', ['Кабинет клиента (в программе — «Сообщения») — главное место: смета, график, оплаты, фото, переписка. Всё, что там, остаётся в истории объекта.', 'Группа в MAX на каждый объект — для быстрых вопросов: заказчик, менеджер, прораб, директор. Личные переписки с заказчиком не вести.', 'Звонок — можно, но итог звонка написать в группу или в кабинет: «Договорились: …».']],
@@ -6336,15 +6337,15 @@ function todayCard(id, own){ var L = todayItems(id); if (!L.length) return null;
 function forgotCard(){ var wd = zxWd(), people = S.crew.filter(function(c){ return !c.to && objsOf(c.id).some(function(o){ return o.prorab === c.id; }); });
   var rows = people.map(function(c){ var L = objsOf(c.id).filter(function(o){ return o.prorab === c.id; }), noRep = L.filter(function(o){ return !objFeed(o.id).some(function(x){ return x.t === 'report' && isToday(x.at); }); }),
     late = FEED().filter(function(x){ return x.t === 'task' && (x.to || []).indexOf(c.id) > -1 && fLate(x); }).length, vid = L.reduce(function(a, o){ return a + vidState(o.id).n; }, 0),
-    last = FEED().filter(function(x){ return x.by === c.id && x.t === 'report'; })[0], wait = FEED().filter(function(x){ return x.by === c.id && x.t === 'report' && !x.ok; }).length;
-    return { c:c, L:L, noRep:noRep, late:late, vid:vid, last:last, wait:wait, bad:(wd !== 0 && noRep.length) || late }; }).sort(function(a, b){ return (b.bad ? 1 : 0) - (a.bad ? 1 : 0); });
+    last = FEED().filter(function(x){ return x.by === c.id && x.t === 'report'; })[0], wait = FEED().filter(function(x){ return x.by === c.id && x.t === 'report' && !x.ok; }).length; var far = FEED().filter(function(x){ return x.by === c.id && x.t === 'report' && isToday(x.at) && typeof camCheck === 'function' && camCheck(x).bad; }).length;
+    return { c:c, L:L, noRep:noRep, late:late, vid:vid, last:last, wait:wait, far:far, bad:(wd !== 0 && noRep.length) || late || far }; }).sort(function(a, b){ return (b.bad ? 1 : 0) - (a.bad ? 1 : 0); });
   var noPr = S.objs.filter(function(o){ return o.status === 'В работе' && !o.prorab; });
   var kids = [];
   if (!rows.length) kids.push(empty('Пока ни за кем не закреплены объекты в работе. Откройте объект → вкладка «Журнал» → «Прораб».'));
-  else kids.push(h('div', { class:'tw' }, [h('table', { class:'t fgt' }, [h('thead', {}, [h('tr', {}, ['Сотрудник', 'Объектов', 'Отчёты сегодня', 'Не сдал', 'Видео', 'Просрочено задач', 'Отчёты не приняты', 'Последний отчёт'].map(function(t){ return h('th', { text:t }); }))]),
+  else kids.push(h('div', { class:'tw' }, [h('table', { class:'t fgt' }, [h('thead', {}, [h('tr', {}, ['Сотрудник', 'Объектов', 'Отчёты сегодня', 'Не сдал', 'Видео', 'Просрочено задач', 'Отчёты не приняты', 'Фото не на объекте', 'Последний отчёт'].map(function(t){ return h('th', { text:t }); }))]),
     h('tbody', {}, rows.map(function(r){ return h('tr', { class:r.bad ? 'bad' : '', onclick:function(){ go('myobjs', r.c.id); } }, [h('td', {}, [h('b', { text:r.c.name }), h('small', { class:'muted', text:' ' + (r.c.posName || r.c.role || '') })]), h('td', { text:String(r.L.length) }),
       h('td', { text:wd === 0 ? 'выходной' : (r.L.length - r.noRep.length) + ' из ' + r.L.length }), h('td', { text:wd === 0 ? '' : r.noRep.map(function(o){ return '№' + o.num; }).join(', ') }), h('td', { text:r.vid + ' из ' + r.L.length * 6 }),
-      h('td', { text:r.late ? String(r.late) : '' }), h('td', { text:r.wait ? String(r.wait) : '' }), h('td', { text:r.last ? fdate(r.last.at) : 'не было' })]); }))])]));
+      h('td', { text:r.late ? String(r.late) : '' }), h('td', { text:r.wait ? String(r.wait) : '' }), h('td', { text:r.far ? r.far + ' отч.' : '' }), h('td', { text:r.last ? fdate(r.last.at) : 'не было' })]); }))])]));
   if (noPr.length) kids.push(h('div', { class:'hint y' }, [h('b', { text:'Объекты в работе без прораба: ' }), noPr.map(function(o){ return '№' + o.num + ' ' + (o.addr || o.name); }).join('; ') + '. Назначьте в объекте → «Журнал».']));
   kids.push(h('small', { class:'muted', text:'Напоминания приходят сами: прорабу в 19:00, если нет отчёта; вам в 20:30 — кто не сдал; в пятницу в 10:00 и в среду в 9:00 — заявка на материал. Нажмите на строку, чтобы открыть кабинет сотрудника.' }));
   return card('Кто что забыл — ' + fdate(today()), kids); }
@@ -6367,6 +6368,93 @@ if (typeof FRQ !== 'undefined' && !FRQ.some(function(q){ return q[0] === 'w:3,5'
 
 /* --- меню: «Памятка» рядом с «Моими объектами» --- */
 (function(){ var top = NAV2[0][2], at = top.map(function(it){ return it[0]; }).indexOf('myobjs'); top.splice(at > -1 ? at + 1 : top.length, 0, ['guide', 'book', 'Памятка']); })();
+
+/* ================= ФОТО И ВИДЕО ТОЛЬКО С КАМЕРЫ НА ОБЪЕКТЕ =================
+   В отчётах нельзя загрузить файл из галереи: снимок делается камерой внутри программы.
+   На каждом фото и видео впечатаны дата, время, объект, кто снимал и координаты; координаты сверяются с точкой объекта. */
+var GEO = { pos:null, err:'', w:null };
+function geoStart(){ if (GEO.w !== null || !navigator.geolocation) { if (!navigator.geolocation) GEO.err = 'нет геолокации'; return; }
+  GEO.w = navigator.geolocation.watchPosition(function(p){ GEO.pos = { lat:p.coords.latitude, lng:p.coords.longitude, acc:Math.round(p.coords.accuracy), t:Date.now() }; GEO.err = ''; GEO.cb && GEO.cb(); },
+    function(e){ GEO.err = e.code === 1 ? 'геолокация запрещена — разрешите в настройках телефона' : 'не удаётся определить место'; GEO.cb && GEO.cb(); }, { enableHighAccuracy:true, maximumAge:10000, timeout:20000 }); }
+function geoStop(){ if (GEO.w !== null && navigator.geolocation) navigator.geolocation.clearWatch(GEO.w); GEO.w = null; GEO.cb = null; }
+function geoNow(){ return GEO.pos && Date.now() - GEO.pos.t < 120000 ? { lat:GEO.pos.lat, lng:GEO.pos.lng, acc:GEO.pos.acc } : null; }
+function geoDist(a, b){ var R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lng - a.lng) * r, x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) * Math.sin(dn / 2); return Math.round(2 * R * Math.asin(Math.sqrt(x))); }
+function geoTxt(m){ return m < 1000 ? m + ' м' : (m / 1000).toFixed(1).replace('.', ',') + ' км'; }
+/* точка объекта: при создании «я на объекте» или кнопкой в «Журнале» */
+function objGeoAsk(o, here, done){ if (!here || !navigator.geolocation) return done && done(false);
+  navigator.geolocation.getCurrentPosition(function(p){ o.geo = { lat:p.coords.latitude, lng:p.coords.longitude, acc:Math.round(p.coords.accuracy), at:new Date().toISOString(), by:fMe() }; save(); toast('Место объекта запомнено'); done && done(true); },
+    function(){ toast('Не удалось определить место — разрешите геолокацию. Точку можно задать позже в «Журнале» объекта.'); done && done(false); }, { enableHighAccuracy:true, timeout:20000, maximumAge:0 }); }
+
+/* --- проверка отчёта: всё ли снято в программе и на объекте --- */
+function camCheck(x){ var M = x.media || [], o = x.oid && byId(S.objs, x.oid), r = { n:M.length, cam:0, nocam:0, far:0, max:0, nogeo:0, nopt:!(o && o.geo) };
+  M.forEach(function(m){ if (!m.cam){ r.nocam++; return; } r.cam++; if (!m.geo){ r.nogeo++; return; } if (o && o.geo){ var d = geoDist(o.geo, m.geo); if (d > Math.max(150, (m.geo.acc || 0) + (o.geo.acc || 0))){ r.far++; if (d > r.max) r.max = d; } } });
+  r.bad = r.nocam > 0 || r.far > 0 || r.nogeo > 0; return r; }
+function camLine(x){ var r = camCheck(x); if (!r.n) return null; var p = [];
+  if (r.far) p.push(r.far + ' из ' + r.n + ' сняты не на объекте (до ' + geoTxt(r.max) + ')');
+  if (r.nogeo) p.push(r.nogeo + ' без геометки');
+  if (r.nocam) p.push(r.nocam + ' загружены не с камеры');
+  if (!p.length) p.push(r.nopt ? 'снято камерой в программе; точка объекта не задана — проверить место нельзя' : 'снято камерой в программе на объекте');
+  return h('div', { class:'camchk ' + (r.bad ? 'bad' : r.nopt ? 'warn' : 'ok'), text:'Фото и видео: ' + p.join(' · ') }); }
+
+/* --- окно камеры --- */
+function camOid(){ var box = $('.dlg.fdlg'); if (!box) return ''; var L = [].slice.call(box.querySelectorAll('label')).filter(function(l){ return /^Объект/.test((l.firstChild && l.firstChild.textContent) || l.textContent); })[0], s = L && $('select', L); return s ? s.value : ''; }
+function camMark(ctx, W, H, o){ var g = GEO.pos && geoNow(), d = new Date(), fs = Math.max(14, Math.round(W / 55)), L = ['ДОМИЛИЯ · ' + (o ? '№' + o.num + ' ' + (o.addr || o.name) : 'объект не выбран'),
+    d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit', second:'2-digit' }) + ' · ' + fName(fMe()),
+    g ? 'GPS ' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ' ±' + g.acc + ' м' + (o && o.geo ? ' · до объекта ' + geoTxt(geoDist(o.geo, g)) : '') : 'GPS: ' + (GEO.err || 'поиск…')];
+  var bh = L.length * fs * 1.35 + fs * 0.8; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, H - bh, W, bh); ctx.fillStyle = '#fff'; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'top';
+  L.forEach(function(t, i){ ctx.fillText(t, fs * 0.6, H - bh + fs * 0.4 + i * fs * 1.35); }); }
+function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.objs, oid);
+  if (!o) return toast('Сначала выберите объект в отчёте');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Камера недоступна. Отчёт с фото и видео делается с телефона.');
+  var mode = mode0 || 'p', stream = null, rec = null, chunks = [], t0 = 0, raf = 0, tick = 0, made = 0, MAXS = 90;
+  var vid = h('video', { autoplay:'', playsinline:'', muted:'' }); vid.muted = true; vid.setAttribute('playsinline', '');
+  var cv = h('canvas'), ctx = cv.getContext('2d'), gps = h('div', { class:'camgps' }), cnt = h('span', { class:'camn' }), tm = h('div', { class:'camt' });
+  var shot = h('button', { class:'camshot', type:'button', title:'Снять' }), mp = h('button', { type:'button', class:'cammode' }), done = h('button', { type:'button', class:'camdone', text:'Готово' });
+  var box = h('div', { class:'cam' }, [h('div', { class:'camtop' }, [h('b', { text:'№' + o.num + ' ' + (o.addr || o.name) }), gps]), h('div', { class:'camv' }, [vid, tm]), h('div', { class:'cambar' }, [mp, shot, h('div', { class:'camr' }, [cnt, done])])]);
+  function stat(){ var g = geoNow(); gps.className = 'camgps ' + (g ? (o.geo ? (geoDist(o.geo, g) > Math.max(150, g.acc + (o.geo.acc || 0)) ? 'bad' : 'ok') : 'warn') : 'bad');
+    gps.textContent = g ? (o.geo ? 'до объекта ' + geoTxt(geoDist(o.geo, g)) + ' · точность ' + g.acc + ' м' : 'GPS есть, точность ' + g.acc + ' м · точка объекта не задана') : 'GPS: ' + (GEO.err || 'поиск…'); }
+  function mdraw(){ mp.textContent = mode === 'p' ? 'Режим: фото' : 'Режим: видео'; shot.className = 'camshot' + (mode === 'v' ? ' v' : '') + (rec ? ' rec' : ''); cnt.textContent = made ? 'снято: ' + made : ''; }
+  function start(){ if (stream) stream.getTracks().forEach(function(t){ t.stop(); });
+    return navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } }, audio:mode === 'v' }).then(function(s){ stream = s; vid.srcObject = s; return vid.play(); })
+      .catch(function(e){ toast(e && e.name === 'NotAllowedError' ? 'Нет доступа к камере — разрешите в настройках браузера' : 'Камера не запустилась: ' + (e && e.message || e)); close(); }); }
+  function close(){ if (rec && rec.state === 'recording') return; cancelAnimationFrame(raf); clearInterval(tick); if (stream) stream.getTracks().forEach(function(t){ t.stop(); }); geoStop(); box.remove(); redraw(); }
+  function frame(W){ var vw = vid.videoWidth, vh = vid.videoHeight; if (!vw) return false; var k = Math.min(1, W / Math.max(vw, vh)); cv.width = Math.round(vw * k); cv.height = Math.round(vh * k); return true; }
+  function photo(){ if (!frame(1920)) return toast('Камера ещё не готова'); ctx.drawImage(vid, 0, 0, cv.width, cv.height); camMark(ctx, cv.width, cv.height, o); var url = cv.toDataURL('image/jpeg', 0.88), id = 'f' + uid(), g = geoNow(), at = new Date().toISOString();
+    box.classList.add('flash'); setTimeout(function(){ box.classList.remove('flash'); }, 120);
+    Promise.all([shrink(url, 1600, 0.84), shrink(url, 360, 0.7)]).then(function(r){ return idbPut('ph', { id:id, full:r[0], th:r[1], at:at, geo:g, cam:1, oid:o.id }); }).then(function(){ list.push({ id:id, k:'p', cam:1, at:at, geo:g }); made++; mdraw(); }, function(){ toast('Фото не сохранилось'); }); }
+  function vstart(){ if (!frame(1280)) return toast('Камера ещё не готова'); if (typeof MediaRecorder === 'undefined' || !cv.captureStream) return toast('Этот телефон не умеет записывать видео в программе — обновите браузер');
+    var cs = cv.captureStream(25); stream.getAudioTracks().forEach(function(t){ cs.addTrack(t); });
+    var mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].filter(function(t){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] || '';
+    try { rec = new MediaRecorder(cs, mt ? { mimeType:mt, videoBitsPerSecond:1200000 } : { videoBitsPerSecond:1200000 }); } catch(e){ return toast('Запись видео не запустилась'); }
+    chunks = []; var g0 = geoNow(), at = new Date().toISOString(); rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function(){ cancelAnimationFrame(raf); clearInterval(tick); tm.textContent = ''; var bl = new Blob(chunks, { type:rec.mimeType || mt || 'video/webm' }), g = geoNow() || g0; rec = null; mdraw();
+      if (bl.size > 21 * 1024 * 1024) return toast('Видео получилось больше 20 МБ — снимите короче');
+      var rd = new FileReader(), id = 'f' + uid(); rd.onload = function(){ idbPut('doc', { id:id, v:rd.result, name:'video-' + at.slice(0, 16).replace(/[:T]/g, '-') + (/mp4/.test(bl.type) ? '.mp4' : '.webm'), geo:g, cam:1, at:at, oid:o.id }).then(function(){ list.push({ id:id, k:'v', cam:1, at:at, geo:g }); made++; mdraw(); toast('Видео сохранено'); }); }; rd.readAsDataURL(bl); };
+    (function loop(){ ctx.drawImage(vid, 0, 0, cv.width, cv.height); camMark(ctx, cv.width, cv.height, o); raf = requestAnimationFrame(loop); })();
+    rec.start(1000); t0 = Date.now(); tick = setInterval(function(){ var s = Math.round((Date.now() - t0) / 1000); tm.textContent = '● ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' из 1:30'; if (s >= MAXS && rec) rec.stop(); }, 500); mdraw(); }
+  shot.onclick = function(){ if (mode === 'p') return photo(); if (rec) rec.stop(); else vstart(); };
+  mp.onclick = function(){ if (rec) return; mode = mode === 'p' ? 'v' : 'p'; mdraw(); start(); };
+  done.onclick = function(){ if (rec) return toast('Сначала остановите запись'); close(); };
+  document.body.appendChild(box); GEO.cb = stat; geoStart(); stat(); mdraw(); start(); }
+
+/* --- в отчётах вместо «загрузить файл» — только камера --- */
+var CAMLISTS = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+fMediaBtn = (function(f){ return function(list, redraw){ if (!CAMLISTS || !CAMLISTS.has(list)) return f.apply(this, arguments);
+  return h('div', { class:'fmb camb' }, [h('div', { class:'row' }, [btn('cam', 'Снять фото', '', function(){ camOpen(list, redraw, 'p'); }), btn('play', 'Снять видео', 'lt', function(){ camOpen(list, redraw, 'v'); })]),
+    h('small', { class:'muted', text:'Только камерой в программе: на снимке будут дата, время, объект и место. Из галереи загрузить нельзя.' }), fThumbs(list)]); }; })(fMediaBtn);
+fNewDlg = (function(f){ return function(kind, preset){ if (kind === 'report' && preset && CAMLISTS){ preset = Object.assign({}, preset); preset.media = []; CAMLISTS.add(preset.media); return f.call(this, kind, preset); } return f.apply(this, arguments); }; })(fNewDlg);
+/* первый отчёт с геометкой задаёт точку объекта, если её ещё нет */
+fHook = (function(f){ return function(x, ff){ f(x, ff); if (x.t !== 'report' || !x.oid) return; var o = byId(S.objs, x.oid), g = (x.media || []).filter(function(m){ return m.cam && m.geo; })[0];
+  if (o && !o.geo && g){ o.geo = { lat:g.geo.lat, lng:g.geo.lng, acc:g.geo.acc, at:new Date().toISOString(), by:fMe(), from:'report' }; } x.camok = camCheck(x).bad ? 0 : 1; }; })(fHook);
+
+/* --- показ проверки: карточка в ленте, запись, журнал объекта --- */
+fCard = (function(f){ return function(x){ var el = f.apply(this, arguments); if (x.t === 'report' && (x.media || []).length){ var r = camCheck(x); if (r.bad) el.appendChild(h('div', { class:'camchk bad sm', text:r.far ? 'снято не на объекте' : r.nocam ? 'есть фото не с камеры' : 'без геометки' })); } return el; }; })(fCard);
+V.fitem = (function(f){ return function(w, id){ f(w, id); var x = byId(FEED(), id); if (!x || x.t !== 'report') return; var l = camLine(x), c = $('.card', w); if (l && c){ var m = $('.fmed', c); if (m) m.before(l); else c.appendChild(l); } }; })(V.fitem);
+OTF.log = (function(f){ return function(w, o){ f(w, o); var lead = typeof teamAdmin === 'function' && teamAdmin();
+  var txt = o.geo ? 'Задано' + (o.geo.from === 'report' ? ' по первому отчёту' : '') + ' ' + fdate(o.geo.at) + ', ' + fName(o.geo.by) + ', точность ' + o.geo.acc + ' м. Фото и видео дальше 150 м отмечаются красным.' : 'Не задано. Прораб на объекте нажимает «Я на объекте — запомнить место». Пока точки нет, место съёмки проверить нельзя.';
+  var c = card('Место объекта', [h('small', { class:'muted', text:txt }), h('div', { class:'row' }, [btn('', 'Я на объекте — запомнить место', 'lt', function(){ if (o.geo && !lead) return toast('Место уже задано. Изменить может руководитель.'); objGeoAsk(o, true, function(ok){ if (ok) go('obj', o.id + '|log'); }); }),
+    o.geo && lead ? btn('', 'Сбросить место', 'lt', function(){ if (!confirm('Сбросить точку объекта?')) return; delete o.geo; save(); go('obj', o.id + '|log'); }) : null])]);
+  var first = w.querySelector('.card'); if (first) first.after(c); else w.appendChild(c); }; })(OTF.log);
 
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
