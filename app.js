@@ -6211,7 +6211,7 @@ var accessVPerm = VPERM.access; VPERM.access = null;
 /* ================= КАБИНЕТ ПРОРАБА: мои объекты, отчёты и видео по каждому объекту; руководитель видит кабинет любого сотрудника ================= */
 var VK = [['start', '1. Старт объекта'], ['dem', '2. Демонтаж'], ['eng', '3. Инженерия'], ['rough', '4. Черновые'], ['fine', '5. Чистовые'], ['end', '6. Финал'], ['extra', 'Дополнительное']];
 CHKN.video = 'Видео для соцсетей';
-CHK.video = ['Начало: «Компания Домилия, ремонт квартир в Екатеринбурге…»', 'Полный проход по комнатам с комментарием: что сделано, как и почему', 'Назван ЖК, нет лиц, адреса, номера квартиры и документов', 'Оригинал отправлен директору в MAX файлом'];
+CHK.video = ['Начало: «Компания Домилия, ремонт квартир в Екатеринбурге…»', 'Полный проход по комнатам с комментарием: что сделано, как и почему', 'Назван ЖК, нет лиц, адреса, номера квартиры и документов', 'Снято в программе, загрузка дошла до 100%'];
 var fHookP = fHook; fHook = function(x, f){ fHookP(x, f); if (f.vk){ x.vk = f.vk; var v = VK.filter(function(k){ return k[0] === f.vk; })[0]; x.title = (x.oid ? fObjName(x.oid) + ': ' : '') + 'видео «' + (v ? v[1].replace(/^\d\.\s*/, '') : '') + '» ' + fdate(today()); } };
 var OPEN_ST = ['В работе', 'Утверждена', 'Отправлена', 'Черновик'];
 function prorabsOf(){ var my = (me() || {}).id; return S.crew.filter(function(c){ return !c.to && (c.id === my || c.pos === 'ПБ' || c.pos === 'РПО' || c.pos === 'Д' || (c.acc && ['prorab', 'owner', 'admin'].indexOf(c.acc.role) > -1) || /прораб|бригадир|директор/i.test(c.role || '')); }); }
@@ -6259,7 +6259,7 @@ V.myobjs = function(w, id){ var m = me(), lead = typeof teamAdmin === 'function'
   if (!own && myRep.length){ w.appendChild(h('h3', { class:'cabt', text:'Последние отчёты' })); var rb = h('div', { class:'flist' }); myRep.slice(0, 10).forEach(function(x){ rb.appendChild(fCard(x)); }); w.appendChild(rb); }
 };
 /* какое видео снимаем */
-function vidDlg(o){ var vs = vidState(o.id), bx = dlg('Какое видео?', [h('small', { class:'muted', text:'№' + o.num + ' ' + (o.addr || o.name) + '. Полный проход с комментарием, начинается словами «Компания Домилия…». Оригинал — директору в MAX, сюда — отметка и короткая версия или кадры.' }),
+function vidDlg(o){ var vs = vidState(o.id), bx = dlg('Какое видео?', [h('small', { class:'muted', text:'№' + o.num + ' ' + (o.addr || o.name) + '. Полный проход с комментарием, начинается словами «Компания Домилия…». Снимается здесь же, в полном качестве — из программы его скачают для соцсетей.' }),
   h('div', { class:'fnew' }, VK.map(function(k){ return h('button', { class:'fn b-report', onclick:function(){ bx.remove(); fNewDlg('report', { oid:o.id, rk:'video', vk:k[0], chk:CHK.video.map(function(t){ return [t, false]; }) }); setTimeout(function(){ var t = $('.dlg.fdlg .card h3'); if (t && t.firstChild) t.firstChild.textContent = 'Видео: ' + k[1].replace(/^\d\.\s*/, ''); }, 30); } }, [ic('play'), h('div', {}, [h('b', { text:k[1] }), h('small', { text:vs[k[0]] === 'ok' ? 'уже принято' : vs[k[0]] === 'sent' ? 'снято, ждёт проверки' : k[0] === 'extra' ? 'интересный узел, «как правильно» — идёт в бонус' : 'ещё не снято' })])]); }))]); }
 
 /* вкладка объекта «Журнал»: всё по объекту в одном месте */
@@ -6292,9 +6292,9 @@ var goPr0 = go; go = function(){ try { if (S.org && S.org.pos) S.org.pos.forEach
 var GUIDE = {
   prorab:['Прораб', [
     ['Мой день', ['До 9:00 — на объекте или на связи. Открыть «Мои объекты»: блок «Сегодня» показывает, что нужно сделать.', 'В течение дня — объезд объектов, приёмка узлов, решение вопросов бригады.', 'До 20:00 — отчёт по КАЖДОМУ объекту, где сегодня работали. В 19:00 придёт напоминание, если отчёта нет, в 20:30 руководитель видит, кто не сдал.', 'Задачи в ленте: «Взял в работу» → сделал → «Сделано» с фото. Задача без отметки считается невыполненной.']],
-    ['Как сдать отчёт', ['«Мои объекты» → у нужного объекта кнопка «Отчёт».', 'Отметить чек-лист: работы по графику, чисто, материалов хватает на 2 дня.', 'Написать коротко: что сделано сегодня, сколько людей, что мешает, что нужно (материал, решение заказчика).', 'Нажать «Снять фото» или «Снять видео» — камера откроется в программе. 5–10 фото. Из галереи загрузить нельзя: на каждом снимке дата, время, объект и место, и программа сверяет место с объектом.', 'Есть скрытые работы (трубы, проводка, гидроизоляция) — поставить галочку «Есть скрытые работы»: их надо принять до закрытия.', 'Нажать «Отправить отчёт». Руководитель нажмёт «Отчёт принят» или напишет комментарий — ответить на него в той же записи.']],
+    ['Как сдать отчёт', ['«Мои объекты» → у нужного объекта кнопка «Отчёт».', 'Отметить чек-лист: работы по графику, чисто, материалов хватает на 2 дня.', 'Написать коротко: что сделано сегодня, сколько людей, что мешает, что нужно (материал, решение заказчика).', 'Нажать «Снять фото» или «Снять видео» — камера откроется в программе. 5–10 фото. Из галереи загрузить нельзя: программа записывает время и место съёмки и сверяет место с объектом. Дождаться, пока загрузка дойдёт до 100%, и отправить.', 'Есть скрытые работы (трубы, проводка, гидроизоляция) — поставить галочку «Есть скрытые работы»: их надо принять до закрытия.', 'Нажать «Отправить отчёт». Руководитель нажмёт «Отчёт принят» или напишет комментарий — ответить на него в той же записи.']],
     ['Как фотографировать', ['Снимать только самому, на объекте, камерой в программе. Фото, присланное бригадой, в отчёт не попадёт. Включите геолокацию для браузера.', 'Телефон горизонтально, объектив протереть, свет включить.', 'Каждая комната — общий план от двери, весь пол и стены в кадре.', 'Узлы крупно: углы, примыкания, швы плитки, выводы труб и розеток.', 'Скрытые работы — до закрытия: с рулеткой или уровнем в кадре, чтобы были видны размеры и уклон.', 'Проблема — фото проблемы и рядом общий план, чтобы было понятно, где это.', 'Не снимать: лица, документы, номер квартиры, вещи заказчика.']],
-    ['Как снимать видео (6 на объект)', ['Шесть обязательных: 1 Старт, 2 Демонтаж, 3 Инженерия, 4 Черновые, 5 Чистовые, 6 Финал. Плюс дополнительные — интересный узел, «как правильно» — идут в бонус.', 'Начать словами: «Компания Домилия, ремонт квартир в Екатеринбурге. ЖК такой-то, квартира такая-то площадь».', 'Телефон горизонтально, идти медленно, полный проход по всем комнатам, 2–5 минут.', 'Комментировать: что сделано, как и почему так правильно. На старте — что будем делать, на финале — что сделали.', 'Без лиц, без адреса и номера квартиры, без документов. ЖК называть можно.', 'В программе: «Мои объекты» → «Видео» → выбрать какое → «Снять видео» (до 1,5 минуты, с датой и местом на кадре). Полную версию — директору в MAX файлом.']],
+    ['Как снимать видео (6 на объект)', ['Шесть обязательных: 1 Старт, 2 Демонтаж, 3 Инженерия, 4 Черновые, 5 Чистовые, 6 Финал. Плюс дополнительные — интересный узел, «как правильно» — идут в бонус.', 'Начать словами: «Компания Домилия, ремонт квартир в Екатеринбурге. ЖК такой-то, квартира такая-то площадь».', 'Телефон горизонтально, идти медленно, полный проход по всем комнатам, 2–5 минут.', 'Комментировать: что сделано, как и почему так правильно. На старте — что будем делать, на финале — что сделали.', 'Без лиц, без адреса и номера квартиры, без документов. ЖК называть можно.', 'В программе: «Мои объекты» → «Видео» → выбрать какое → «Снять видео». До 5 минут, в полном качестве: это видео сразу идёт в соцсети, в MAX отдельно присылать не нужно. Снимать при хорошем интернете или дождаться загрузки на Wi-Fi.']],
     ['Материалы', ['Пятница до 15:00 — основная заявка на всю следующую неделю по каждому объекту. Напоминание придёт в 10:00.', 'Среда до 12:00 — дозаказ, если до пятницы чего-то не хватит. Напоминание придёт в 9:00. Если хватает — «Сделано», «хватает».', 'В заявке: наименование, количество с запасом, объект, к какому дню. Расходники не забывать: клей, грунт, затирка, мешки, плёнка.', 'Купил сам — «Создать» → «Чек или расход», фото чека обязательно.']],
     ['Если что-то случилось', ['Авария, протечка, травма, конфликт с соседями — «Создать» → «Срочно» и сразу звонок руководителю.', 'Заказчик просит доп. работу — не обещать цену и срок: «Это оформит менеджер, передам сейчас». Задача менеджеру в ленте.', 'Бригада не вышла или срывает срок — «Срочно» руководителю с объектом и причиной.', 'Не знаешь, как правильно сделать узел — сначала спроси, потом делай.']]]],
   pm:['Менеджер', [
@@ -6305,7 +6305,7 @@ var GUIDE = {
   lead:['Руководитель', [
     ['Каждый день', ['Утром — «Лента»: срочные, чеки на согласование, задачи на проверке.', 'Вечером после 20:30 — «Мои объекты» без выбора сотрудника: сводка «Кто что забыл». Придёт и уведомление.', 'Отчёты прорабов — открыть, посмотреть фото, нажать «Отчёт принят» или написать замечание.', 'Видео — принять или вернуть на переснятие. От видео зависит бонус прораба.']],
     ['Каждую неделю', ['Пятница после 15:00 — все заявки на материал отправлены? Если нет — у прораба висит задача.', 'Объекты без прораба — назначить (видно в сводке).', 'Рейтинг продаж и итоги по объектам — «Команда».']],
-    ['Проверка прорабов', ['Фото и видео в отчётах снимаются только камерой в программе, на кадре — дата, время, объект и координаты.', 'Если снято дальше 150 м от объекта — в отчёте красная строка «сняты не на объекте», в сводке — колонка «Фото не на объекте».', 'Точку объекта прораб задаёт при создании («Я сейчас на объекте») или в «Журнале» объекта. Сбросить точку может только руководитель.']],
+    ['Проверка прорабов', ['Фото и видео в отчётах снимаются только камерой в программе, в полном качестве. Программа записывает, кто, когда и где снял.', 'Если снято дальше 150 м от объекта — в отчёте красная строка «сняты не на объекте», в сводке — колонка «Фото не на объекте».', 'Точку объекта прораб задаёт при создании («Я сейчас на объекте») или в «Журнале» объекта. Сбросить точку может только руководитель.', 'Для соцсетей: объект → «Журнал» → «Фото и видео объекта» → «Скачать всё», или открыть любое фото или видео → «Скачать».']],
     ['Новый сотрудник', ['«Команда» → «Люди» → свободная должность → «Добавить». Программа предложит роль и права.', 'Выдать приглашение: человек сам задаёт пароль.', 'Попросить открыть «Памятку» и пройти её в первый день.', 'Тестовую или ошибочную запись — «Удалить». Ушёл человек — «Уволить»: вход отключится, история останется.']]]],
   client:['Общение с клиентом', [
     ['Где общаемся', ['Кабинет клиента (в программе — «Сообщения») — главное место: смета, график, оплаты, фото, переписка. Всё, что там, остаётся в истории объекта.', 'Группа в MAX на каждый объект — для быстрых вопросов: заказчик, менеджер, прораб, директор. Личные переписки с заказчиком не вести.', 'Звонок — можно, но итог звонка написать в группу или в кабинет: «Договорились: …».']],
@@ -6396,42 +6396,70 @@ function camLine(x){ var r = camCheck(x); if (!r.n) return null; var p = [];
   if (!p.length) p.push(r.nopt ? 'снято камерой в программе; точка объекта не задана — проверить место нельзя' : 'снято камерой в программе на объекте');
   return h('div', { class:'camchk ' + (r.bad ? 'bad' : r.nopt ? 'warn' : 'ok'), text:'Фото и видео: ' + p.join(' · ') }); }
 
+/* --- загрузка исходников на сервер (фото в полном размере, видео до 5 минут) --- */
+var UPQ = {};
+function mediaUrl(id, dl){ var s = SRV.get(); return SRV.url() + '/media/' + id + '?t=' + encodeURIComponent(s.token || '') + (dl ? '&dl=' + encodeURIComponent(dl) : ''); }
+function mediaUp(id, blob, ext){ var u = UPQ[id] = { p:0, blob:blob, ext:ext, err:'' }; return new Promise(function(ok){ if (!SRV.on()){ u.err = 'нет связи с сервером'; return ok(false); }
+  var x = new XMLHttpRequest(); x.open('PUT', SRV.url() + '/media/' + id + '?name=' + ext); x.setRequestHeader('Authorization', 'Bearer ' + SRV.get().token); x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+  x.upload.onprogress = function(e){ if (e.lengthComputable){ u.p = e.loaded / e.total; upDraw(); } };
+  x.onload = function(){ if (x.status < 300){ delete UPQ[id]; upDraw(); ok(true); } else { u.err = 'ошибка ' + x.status; upDraw(); ok(false); } };
+  x.onerror = function(){ u.err = 'нет связи'; upDraw(); ok(false); }; x.send(blob); }); }
+function upDraw(){ [].slice.call(document.querySelectorAll('[data-up]')).forEach(function(el){ var u = UPQ[el.getAttribute('data-up')]; el.textContent = !u ? '' : u.err ? 'не загрузилось — нажмите, чтобы повторить' : 'загрузка ' + Math.round(u.p * 100) + '%'; el.className = 'upst' + (u && u.err ? ' err' : ''); }); }
+function upPending(list){ return (list || []).filter(function(m){ return UPQ[m.id]; }).length; }
+function mName(m, oid){ var o = oid && byId(S.objs, oid), d = (m.at || new Date().toISOString()).slice(0, 16).replace('T', '_').replace(':', '-');
+  return ('Домилия_' + (o ? '№' + o.num + '_' + (o.jk || o.addr || '') : '') + '_' + d + '_' + (m.k === 'v' ? 'видео' : 'фото')).replace(/[\s,.«»"]+/g, '_').replace(/_+/g, '_') + (m.k === 'v' ? (m.mt && /mp4/.test(m.mt) ? '.mp4' : '.webm') : '.jpg'); }
+function mDownload(m, oid){ var a = h('a', { download:mName(m, oid) });
+  if (m.srv) { a.href = mediaUrl(m.id, mName(m, oid)); document.body.appendChild(a); a.click(); a.remove(); return Promise.resolve(); }
+  return idbGet(m.k === 'v' ? 'doc' : 'ph', m.id).then(function(r){ if (!r) return toast('Файл ещё не загрузился'); a.href = m.k === 'v' ? r.v : r.full; document.body.appendChild(a); a.click(); a.remove(); }); }
+function mDownloadAll(L, oid){ if (!L.length) return; toast('Скачиваю ' + L.length + ' файл(ов). Если браузер спросит — разрешите несколько загрузок.'); L.reduce(function(p, m){ return p.then(function(){ return mDownload(m, oid); }).then(function(){ return new Promise(function(ok){ setTimeout(ok, 700); }); }); }, Promise.resolve()); }
+/* просмотр: фото или видео в исходном качестве, кто и где снял, скачать */
+function mView(m, oid){ var o = oid && byId(S.objs, oid), cap = [m.at ? fdate(m.at.slice(0, 10)) + ' ' + new Date(m.at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '', m.by ? fName(m.by) : '', m.geo && o && o.geo ? geoTxt(geoDist(o.geo, m.geo)) + ' от объекта' : m.cam && !m.geo ? 'без геометки' : ''].filter(Boolean).join(' · ');
+  var media = m.k === 'v' ? h('video', { controls:'', autoplay:'', playsinline:'' }) : h('img', { alt:'' });
+  if (m.k === 'v') { if (m.srv) media.src = mediaUrl(m.id); else idbGet('doc', m.id).then(function(r){ if (r) media.src = r.v; }); }
+  else if (m.srv) media.src = mediaUrl(m.id); else idbGet('ph', m.id).then(function(r){ if (r) media.src = r.full; });
+  media.onerror = function(){ if (m.k !== 'v') idbGet('ph', m.id).then(function(r){ if (r) media.src = r.full; }); };
+  var b = h('div', { class:'dlg vw mv', onclick:function(e){ if (e.target === b) b.remove(); } }, [media, h('div', { class:'mvbar' }, [h('small', { text:cap }), h('span', { class:'sp' }), btn('', 'Скачать', '', function(){ mDownload(m, oid); }), btn('', 'Закрыть', 'lt', function(){ b.remove(); })])]);
+  document.body.appendChild(b); }
+fThumbs = (function(f){ return function(media, big){ if (!(media || []).some(function(m){ return m.cam; })) return f.apply(this, arguments); var box = h('div', { class:'fmed' + (big ? ' big' : '') });
+  media.forEach(function(m){ if (!m.cam){ var one = f([m], big); while (one.firstChild) box.appendChild(one.firstChild); return; }
+    var im = h('img', { class:'fph', alt:'' }), cell = h('div', { class:'fmc' + (m.k === 'v' ? ' v' : '') }, [im, m.k === 'v' ? h('span', { class:'fmp' }, [ic('play')]) : null, h('small', { 'data-up':m.id })]);
+    idbGet('ph', m.id).then(function(r){ if (r) im.src = big ? (r.full || r.th) : r.th; });
+    cell.onclick = function(e){ e.stopPropagation(); var u = UPQ[m.id]; if (u && u.err) { u.err = ''; mediaUp(m.id, u.blob, u.ext); return; } mView(m, m.oid); }; box.appendChild(cell); });
+  setTimeout(upDraw, 0); return box; }; })(fThumbs);
+
 /* --- окно камеры --- */
 function camOid(){ var box = $('.dlg.fdlg'); if (!box) return ''; var L = [].slice.call(box.querySelectorAll('label')).filter(function(l){ return /^Объект/.test((l.firstChild && l.firstChild.textContent) || l.textContent); })[0], s = L && $('select', L); return s ? s.value : ''; }
-function camMark(ctx, W, H, o){ var g = GEO.pos && geoNow(), d = new Date(), fs = Math.max(14, Math.round(W / 55)), L = ['ДОМИЛИЯ · ' + (o ? '№' + o.num + ' ' + (o.addr || o.name) : 'объект не выбран'),
-    d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit', second:'2-digit' }) + ' · ' + fName(fMe()),
-    g ? 'GPS ' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ' ±' + g.acc + ' м' + (o && o.geo ? ' · до объекта ' + geoTxt(geoDist(o.geo, g)) : '') : 'GPS: ' + (GEO.err || 'поиск…')];
-  var bh = L.length * fs * 1.35 + fs * 0.8; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, H - bh, W, bh); ctx.fillStyle = '#fff'; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'top';
-  L.forEach(function(t, i){ ctx.fillText(t, fs * 0.6, H - bh + fs * 0.4 + i * fs * 1.35); }); }
 function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.objs, oid);
   if (!o) return toast('Сначала выберите объект в отчёте');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Камера недоступна. Отчёт с фото и видео делается с телефона.');
-  var mode = mode0 || 'p', stream = null, rec = null, chunks = [], t0 = 0, raf = 0, tick = 0, made = 0, MAXS = 90;
+  var mode = mode0 || 'p', stream = null, rec = null, chunks = [], t0 = 0, tick = 0, made = 0, MAXS = 300;
   var vid = h('video', { autoplay:'', playsinline:'', muted:'' }); vid.muted = true; vid.setAttribute('playsinline', '');
-  var cv = h('canvas'), ctx = cv.getContext('2d'), gps = h('div', { class:'camgps' }), cnt = h('span', { class:'camn' }), tm = h('div', { class:'camt' });
+  var gps = h('div', { class:'camgps' }), cnt = h('span', { class:'camn' }), tm = h('div', { class:'camt' });
   var shot = h('button', { class:'camshot', type:'button', title:'Снять' }), mp = h('button', { type:'button', class:'cammode' }), done = h('button', { type:'button', class:'camdone', text:'Готово' });
   var box = h('div', { class:'cam' }, [h('div', { class:'camtop' }, [h('b', { text:'№' + o.num + ' ' + (o.addr || o.name) }), gps]), h('div', { class:'camv' }, [vid, tm]), h('div', { class:'cambar' }, [mp, shot, h('div', { class:'camr' }, [cnt, done])])]);
   function stat(){ var g = geoNow(); gps.className = 'camgps ' + (g ? (o.geo ? (geoDist(o.geo, g) > Math.max(150, g.acc + (o.geo.acc || 0)) ? 'bad' : 'ok') : 'warn') : 'bad');
     gps.textContent = g ? (o.geo ? 'до объекта ' + geoTxt(geoDist(o.geo, g)) + ' · точность ' + g.acc + ' м' : 'GPS есть, точность ' + g.acc + ' м · точка объекта не задана') : 'GPS: ' + (GEO.err || 'поиск…'); }
   function mdraw(){ mp.textContent = mode === 'p' ? 'Режим: фото' : 'Режим: видео'; shot.className = 'camshot' + (mode === 'v' ? ' v' : '') + (rec ? ' rec' : ''); cnt.textContent = made ? 'снято: ' + made : ''; }
   function start(){ if (stream) stream.getTracks().forEach(function(t){ t.stop(); });
-    return navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } }, audio:mode === 'v' }).then(function(s){ stream = s; vid.srcObject = s; return vid.play(); })
+    return navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 }, frameRate:{ ideal:30 } }, audio:mode === 'v' }).then(function(s){ stream = s; vid.srcObject = s; return vid.play(); })
       .catch(function(e){ toast(e && e.name === 'NotAllowedError' ? 'Нет доступа к камере — разрешите в настройках браузера' : 'Камера не запустилась: ' + (e && e.message || e)); close(); }); }
-  function close(){ if (rec && rec.state === 'recording') return; cancelAnimationFrame(raf); clearInterval(tick); if (stream) stream.getTracks().forEach(function(t){ t.stop(); }); geoStop(); box.remove(); redraw(); }
-  function frame(W){ var vw = vid.videoWidth, vh = vid.videoHeight; if (!vw) return false; var k = Math.min(1, W / Math.max(vw, vh)); cv.width = Math.round(vw * k); cv.height = Math.round(vh * k); return true; }
-  function photo(){ if (!frame(1920)) return toast('Камера ещё не готова'); ctx.drawImage(vid, 0, 0, cv.width, cv.height); camMark(ctx, cv.width, cv.height, o); var url = cv.toDataURL('image/jpeg', 0.88), id = 'f' + uid(), g = geoNow(), at = new Date().toISOString();
+  function close(){ if (rec && rec.state === 'recording') return; clearInterval(tick); if (stream) stream.getTracks().forEach(function(t){ t.stop(); }); geoStop(); box.remove(); redraw(); }
+  function frameUrl(W, q){ var vw = vid.videoWidth, vh = vid.videoHeight, k = Math.min(1, W / Math.max(vw, vh)), c = document.createElement('canvas'); c.width = Math.round(vw * k); c.height = Math.round(vh * k); c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); }
+  function photo(){ if (!vid.videoWidth) return toast('Камера ещё не готова'); var id = 'f' + uid(), g = geoNow(), at = new Date().toISOString(), tr = stream.getVideoTracks()[0];
     box.classList.add('flash'); setTimeout(function(){ box.classList.remove('flash'); }, 120);
-    Promise.all([shrink(url, 1600, 0.84), shrink(url, 360, 0.7)]).then(function(r){ return idbPut('ph', { id:id, full:r[0], th:r[1], at:at, geo:g, cam:1, oid:o.id }); }).then(function(){ list.push({ id:id, k:'p', cam:1, at:at, geo:g }); made++; mdraw(); }, function(){ toast('Фото не сохранилось'); }); }
-  function vstart(){ if (!frame(1280)) return toast('Камера ещё не готова'); if (typeof MediaRecorder === 'undefined' || !cv.captureStream) return toast('Этот телефон не умеет записывать видео в программе — обновите браузер');
-    var cs = cv.captureStream(25); stream.getAudioTracks().forEach(function(t){ cs.addTrack(t); });
-    var mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].filter(function(t){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] || '';
-    try { rec = new MediaRecorder(cs, mt ? { mimeType:mt, videoBitsPerSecond:1200000 } : { videoBitsPerSecond:1200000 }); } catch(e){ return toast('Запись видео не запустилась'); }
-    chunks = []; var g0 = geoNow(), at = new Date().toISOString(); rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = function(){ cancelAnimationFrame(raf); clearInterval(tick); tm.textContent = ''; var bl = new Blob(chunks, { type:rec.mimeType || mt || 'video/webm' }), g = geoNow() || g0; rec = null; mdraw();
-      if (bl.size > 21 * 1024 * 1024) return toast('Видео получилось больше 20 МБ — снимите короче');
-      var rd = new FileReader(), id = 'f' + uid(); rd.onload = function(){ idbPut('doc', { id:id, v:rd.result, name:'video-' + at.slice(0, 16).replace(/[:T]/g, '-') + (/mp4/.test(bl.type) ? '.mp4' : '.webm'), geo:g, cam:1, at:at, oid:o.id }).then(function(){ list.push({ id:id, k:'v', cam:1, at:at, geo:g }); made++; mdraw(); toast('Видео сохранено'); }); }; rd.readAsDataURL(bl); };
-    (function loop(){ ctx.drawImage(vid, 0, 0, cv.width, cv.height); camMark(ctx, cv.width, cv.height, o); raf = requestAnimationFrame(loop); })();
-    rec.start(1000); t0 = Date.now(); tick = setInterval(function(){ var s = Math.round((Date.now() - t0) / 1000); tm.textContent = '● ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' из 1:30'; if (s >= MAXS && rec) rec.stop(); }, 500); mdraw(); }
+    var big = (typeof ImageCapture !== 'undefined' && tr) ? new ImageCapture(tr).takePhoto().catch(function(){ return null; }) : Promise.resolve(null);
+    big.then(function(bl){ if (bl) return bl; return fetch(frameUrl(4000, 0.92)).then(function(r){ return r.blob(); }); }).then(function(bl){ var url = URL.createObjectURL(bl);
+      return Promise.all([shrink(url, 1600, 0.84), shrink(url, 360, 0.7)]).then(function(r){ URL.revokeObjectURL(url); return idbPut('ph', { id:id, full:r[0], th:r[1], at:at, geo:g, cam:1, oid:o.id }); })
+        .then(function(){ var m = { id:id, oid:o.id, k:'p', cam:1, at:at, geo:g, by:fMe(), srv:SRV.on() ? 1 : 0 }; list.push(m); made++; mdraw(); if (m.srv) mediaUp(id, bl, 'jpg'); }); }).catch(function(){ toast('Фото не сохранилось'); }); }
+  function vstart(){ if (!vid.videoWidth) return toast('Камера ещё не готова'); if (typeof MediaRecorder === 'undefined') return toast('Этот телефон не умеет записывать видео в программе — обновите браузер');
+    if (!SRV.on()) return toast('Видео загружается на сервер — войдите в программу с интернетом');
+    var mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].filter(function(t){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] || '';
+    try { rec = new MediaRecorder(stream, mt ? { mimeType:mt, videoBitsPerSecond:5000000 } : { videoBitsPerSecond:5000000 }); } catch(e){ return toast('Запись видео не запустилась'); }
+    chunks = []; var g0 = geoNow(), at = new Date().toISOString(), th = frameUrl(1600, 0.84); rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function(){ clearInterval(tick); tm.textContent = ''; var type = (rec.mimeType || mt || 'video/webm').split(';')[0], bl = new Blob(chunks, { type:type }), g = geoNow() || g0, id = 'f' + uid(); rec = null; mdraw();
+      shrink(th, 360, 0.7).then(function(t){ return idbPut('ph', { id:id, full:th, th:t, at:at, geo:g, cam:1, oid:o.id, video:1 }); }).then(function(){
+        var m = { id:id, oid:o.id, k:'v', cam:1, at:at, geo:g, by:fMe(), srv:1, mt:type, sec:Math.round((Date.now() - t0) / 1000) }; list.push(m); made++; mdraw(); mediaUp(id, bl, /mp4/.test(type) ? 'mp4' : 'webm'); toast('Видео сохранено, загружается'); }); };
+    rec.start(1000); t0 = Date.now(); tick = setInterval(function(){ var s = Math.round((Date.now() - t0) / 1000); tm.textContent = '● ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' из 5:00'; if (s >= MAXS && rec) rec.stop(); }, 500); mdraw(); }
   shot.onclick = function(){ if (mode === 'p') return photo(); if (rec) rec.stop(); else vstart(); };
   mp.onclick = function(){ if (rec) return; mode = mode === 'p' ? 'v' : 'p'; mdraw(); start(); };
   done.onclick = function(){ if (rec) return toast('Сначала остановите запись'); close(); };
@@ -6441,20 +6469,26 @@ function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.obj
 var CAMLISTS = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
 fMediaBtn = (function(f){ return function(list, redraw){ if (!CAMLISTS || !CAMLISTS.has(list)) return f.apply(this, arguments);
   return h('div', { class:'fmb camb' }, [h('div', { class:'row' }, [btn('cam', 'Снять фото', '', function(){ camOpen(list, redraw, 'p'); }), btn('play', 'Снять видео', 'lt', function(){ camOpen(list, redraw, 'v'); })]),
-    h('small', { class:'muted', text:'Только камерой в программе: на снимке будут дата, время, объект и место. Из галереи загрузить нельзя.' }), fThumbs(list)]); }; })(fMediaBtn);
-fNewDlg = (function(f){ return function(kind, preset){ if (kind === 'report' && preset && CAMLISTS){ preset = Object.assign({}, preset); preset.media = []; CAMLISTS.add(preset.media); return f.call(this, kind, preset); } return f.apply(this, arguments); }; })(fNewDlg);
+    h('small', { class:'muted', text:'Только камерой в программе, в полном качестве — потом можно скачать для соцсетей. Программа записывает время и место съёмки. Из галереи загрузить нельзя.' }), fThumbs(list)]); }; })(fMediaBtn);
+fNewDlg = (function(f){ return function(kind, preset){ if (kind === 'report' && preset && CAMLISTS){ preset = Object.assign({}, preset); preset.media = []; CAMLISTS.add(preset.media); var r = f.call(this, kind, preset), L = preset.media; setTimeout(function(){ var d = $('.dlg.fdlg'); if (d) d.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('button'); if (b && /Отправить отчёт/.test(b.textContent) && upPending(L)){ e.stopPropagation(); e.preventDefault(); toast('Дождитесь загрузки фото и видео: ' + upPending(L) + ' ещё загружается'); } }, true); }, 0); return r; } return f.apply(this, arguments); }; })(fNewDlg);
 /* первый отчёт с геометкой задаёт точку объекта, если её ещё нет */
 fHook = (function(f){ return function(x, ff){ f(x, ff); if (x.t !== 'report' || !x.oid) return; var o = byId(S.objs, x.oid), g = (x.media || []).filter(function(m){ return m.cam && m.geo; })[0];
   if (o && !o.geo && g){ o.geo = { lat:g.geo.lat, lng:g.geo.lng, acc:g.geo.acc, at:new Date().toISOString(), by:fMe(), from:'report' }; } x.camok = camCheck(x).bad ? 0 : 1; }; })(fHook);
 
 /* --- показ проверки: карточка в ленте, запись, журнал объекта --- */
 fCard = (function(f){ return function(x){ var el = f.apply(this, arguments); if (x.t === 'report' && (x.media || []).length){ var r = camCheck(x); if (r.bad) el.appendChild(h('div', { class:'camchk bad sm', text:r.far ? 'снято не на объекте' : r.nocam ? 'есть фото не с камеры' : 'без геометки' })); } return el; }; })(fCard);
-V.fitem = (function(f){ return function(w, id){ f(w, id); var x = byId(FEED(), id); if (!x || x.t !== 'report') return; var l = camLine(x), c = $('.card', w); if (l && c){ var m = $('.fmed', c); if (m) m.before(l); else c.appendChild(l); } }; })(V.fitem);
+V.fitem = (function(f){ return function(w, id){ f(w, id); var x = byId(FEED(), id); if (!x || x.t !== 'report') return; var l = camLine(x), c = $('.card', w); if (l && c){ var m = $('.fmed', c); if (m) m.before(l); else c.appendChild(l);
+  var M = (x.media || []).filter(function(q){ return q.cam; }); if (M.length) l.after(h('div', { class:'row' }, [btn('', 'Скачать фото и видео (' + M.length + ')', 'lt', function(){ mDownloadAll(M, x.oid); })])); } }; })(V.fitem);
 OTF.log = (function(f){ return function(w, o){ f(w, o); var lead = typeof teamAdmin === 'function' && teamAdmin();
   var txt = o.geo ? 'Задано' + (o.geo.from === 'report' ? ' по первому отчёту' : '') + ' ' + fdate(o.geo.at) + ', ' + fName(o.geo.by) + ', точность ' + o.geo.acc + ' м. Фото и видео дальше 150 м отмечаются красным.' : 'Не задано. Прораб на объекте нажимает «Я на объекте — запомнить место». Пока точки нет, место съёмки проверить нельзя.';
   var c = card('Место объекта', [h('small', { class:'muted', text:txt }), h('div', { class:'row' }, [btn('', 'Я на объекте — запомнить место', 'lt', function(){ if (o.geo && !lead) return toast('Место уже задано. Изменить может руководитель.'); objGeoAsk(o, true, function(ok){ if (ok) go('obj', o.id + '|log'); }); }),
     o.geo && lead ? btn('', 'Сбросить место', 'lt', function(){ if (!confirm('Сбросить точку объекта?')) return; delete o.geo; save(); go('obj', o.id + '|log'); }) : null])]);
-  var first = w.querySelector('.card'); if (first) first.after(c); else w.appendChild(c); }; })(OTF.log);
+  var first = w.querySelector('.card'); if (first) first.after(c); else w.appendChild(c);
+  var M = []; objFeed(o.id).forEach(function(x){ (x.media || []).forEach(function(m){ if (m.cam) M.push(m); }); }); M.sort(function(a, b){ return (b.at || '') < (a.at || '') ? -1 : 1; });
+  var nv = M.filter(function(m){ return m.k === 'v'; }).length;
+  var mc = card(h('div', { class:'row' }, [h('h3', { text:'Фото и видео объекта — ' + (M.length - nv) + ' фото, ' + nv + ' видео' }), h('span', { class:'sp' }), M.length ? btn('', 'Скачать всё', 'lt', function(){ mDownloadAll(M, o.id); }) : null]),
+    [M.length ? fThumbs(M) : empty('Здесь соберутся все фото и видео из отчётов по объекту — в исходном качестве, для соцсетей.'), M.length ? h('small', { class:'muted', text:'Нажмите на фото или видео — откроется в полном качестве с кнопкой «Скачать».' }) : null]);
+  c.after(mc); }; })(OTF.log);
 
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
