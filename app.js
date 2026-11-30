@@ -6593,6 +6593,25 @@ V.myobjs = (function(f){ return function(w, id){ f.apply(this, arguments); instB
 /* пункт в меню профиля */
 renderNav = (function(f){ return function(){ f.apply(this, arguments); if (!instCan()) return; var m = $('#navf .umenu'); if (m && !$('.instm', m)) m.insertBefore(h('button', { class:'ni sm instm', onclick:instDo }, [ic('home'), h('span', { text:'Установить приложение' })]), m.firstChild); }; })(renderNav);
 
+/* --- раздел «Скачать на телефон»: Android — файл .apk, iPhone — через Safari --- */
+var APK_URL = 'https://api.domilia.ru/download/domilia.apk';
+V.getapp = function(w){ title('Скачать на телефон'); var ios = isIOS(), andr = /Android/i.test(navigator.userAgent);
+  if (isApp()) w.appendChild(h('div', { class:'hint g', text:'Вы уже в приложении Домилия. Ниже — как поставить его другим сотрудникам.' }));
+  var A = card('Android', [h('p', { class:'muted', text:'Приложение «Домилия» для телефонов на Android: значок на экране, уведомления, камера для отчётов, вход без браузера.' }),
+    h('a', { class:'btn big', href:APK_URL, download:'Domilia.apk' }, [ic('down'), h('span', { text:'Скачать приложение для Android (.apk)' })]),
+    h('ol', { class:'gd' }, [h('li', { text:'Нажмите «Скачать» — файл Domilia.apk сохранится в «Загрузки».' }), h('li', { text:'Откройте его из уведомления или из «Загрузок».' }), h('li', { text:'Если телефон спросит — нажмите «Настройки» и разрешите установку из этого источника (браузера или «Файлов»), затем вернитесь и нажмите «Установить».' }), h('li', { text:'Откройте «Домилия» со значка, войдите своим логином. Разрешите уведомления, камеру и геолокацию.' })]),
+    h('small', { class:'muted', text:'Не скачивается или «Приложение не установлено» — поставьте через браузер: Chrome → меню (три точки) → «Установить приложение».' })]);
+  var I = card('iPhone', [h('p', { class:'muted', text:'На iPhone приложение ставится через Safari — Apple не даёт ставить файлы приложений напрямую.' }),
+    h('ol', { class:'gd' }, [h('li', {}, ['Откройте ', h('b', { text:'app.domilia.ru' }), ' именно в Safari.']), h('li', { text:'Внизу нажмите «Поделиться» — квадрат со стрелкой вверх.' }), h('li', { text:'Прокрутите вниз и выберите «На экран Домой» → «Добавить».' }), h('li', { text:'Откройте «Домилия» со значка на экране, войдите и разрешите уведомления.' })]),
+    h('div', { class:'row' }, [btn('copy', 'Скопировать ссылку для сотрудника', 'lt', function(){ var u = 'https://app.domilia.ru/app.html'; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function(){ toast('Ссылка скопирована'); }, function(){ prompt('Ссылка', u); }); })])]);
+  if (ios){ w.appendChild(I); w.appendChild(A); } else { w.appendChild(A); w.appendChild(I); }
+  if (INST.ev && !ios) w.appendChild(card('Или поставить через браузер', [h('p', { class:'muted', text:'Браузер этого телефона умеет поставить приложение сам — без скачивания файла.' }), btn('', 'Установить через браузер', '', function(){ INST.ev.prompt(); })]));
+};
+if (!ICO.down) ICO.down = '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>';
+NAVHL.getapp = 'getapp';
+(function(){ var set = NAV2.filter(function(g){ return g[0] === 'set'; })[0]; if (set) set[2].push(['getapp', 'down', 'Скачать на телефон']); })();
+instDo = function(){ go('getapp'); };
+
 /* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
 var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];
 function custStep(c){ var D = S.deals.filter(function(d){ return d.cid === c.id; }), O = S.objs.filter(function(o){ return o.cid === c.id; }), k = -1;

@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "ru.domilia.app",
+    "sha256_cert_fingerprints": ["8A:70:FC:E7:46:5F:DB:94:F5:B5:F3:42:B4:71:14:64:65:0D:91:D1:C1:9D:BD:2D:78:5D:31:19:BE:5D:8D:8F"]
+  }
+}]
