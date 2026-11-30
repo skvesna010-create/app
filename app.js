@@ -6612,6 +6612,43 @@ NAVHL.getapp = 'getapp';
 (function(){ var set = NAV2.filter(function(g){ return g[0] === 'set'; })[0]; if (set) set[2].push(['getapp', 'down', 'Скачать на телефон']); })();
 instDo = function(){ go('getapp'); };
 
+/* ================= КОЛОКОЛЬЧИК: уведомления вкл/выкл и новые сообщения — в шапке на всех экранах ================= */
+if (!ICO.bell) ICO.bell = '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>';
+if (!ICO.belloff) ICO.belloff = '<path d="M6 16V11a6 6 0 0 1 9-5.2M18 11v5l2 2H4l2-2"/><path d="M10 20a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/>';
+pushBar = function(){ return null; };
+function pushIsOn(){ return localStorage.getItem('dproPush') === '1' && PUSH.ok && typeof Notification !== 'undefined' && Notification.permission === 'granted'; }
+function pushOff(){ return (PUSH.ok ? navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(s){ if (!s) return; var ep = s.endpoint; return SRV.req('POST', '/push/unsub', { endpoint:ep }).catch(function(){}).then(function(){ return s.unsubscribe(); }); }).then(function(){ localStorage.setItem('dproPush', '0'); }); }
+function bellNews(){ var L = []; FEED().filter(function(x){ return fVis(x) && fNew(x); }).forEach(function(x){ L.push({ at:x.at, t:(FT[x.t] || FT.task)[0] + ' · ' + fName(x.by), x:x.title || x.text || '', go:function(){ go('fitem', x.id); }, urg:x.urg === 2 }); });
+  S.objs.forEach(function(o){ if (typeof canChat !== 'function' || !canChat(o)) return; var n = unread(o); if (!n) return; var last = (o.msgs || []).filter(function(m){ return m.f === 'c'; }).slice(-1)[0] || {};
+    L.push({ at:last.a || '', t:'Заказчик · №' + o.num + ' ' + (o.addr || o.name || ''), x:(n > 1 ? n + ' новых: ' : '') + (last.x || (last.i ? 'фото' : 'новое сообщение')), go:function(){ go('obj', o.id + '|client'); }, cl:1 }); });
+  return L.sort(function(a, b){ return (b.at || '') < (a.at || '') ? -1 : 1; }); }
+function bellDraw(){ var b = $('#bell'); if (!b) return; var on = pushIsOn(), n = fCount() + chatUnread(); b.innerHTML = ''; b.appendChild(ic(on ? 'bell' : 'belloff')); if (n) b.appendChild(h('span', { class:'bellN', text:n > 99 ? '99+' : String(n) }));
+  b.classList.toggle('off', !on); b.title = (on ? 'Уведомления включены' : 'Уведомления выключены') + (n ? ' · новых: ' + n : ''); }
+function bellPanel(){ var old = $('.bellp'); if (old){ old.remove(); return; } var on = pushIsOn(), ios = pushIOS() && !pushStandalone(), L = bellNews();
+  var p = h('div', { class:'bellp' }), close = function(){ p.remove(); document.removeEventListener('click', out, true); }, out = function(e){ if (!p.contains(e.target) && e.target.closest('#bell') == null) close(); };
+  var sw = h('button', { class:'bsw' + (on ? ' on' : ''), type:'button', title:on ? 'Выключить' : 'Включить' }, [h('i')]);
+  sw.onclick = function(){ sw.disabled = true; (on ? pushOff() : pushOn()).then(function(){ toast(on ? 'Уведомления выключены на этом устройстве' : 'Уведомления включены'); close(); bellDraw(); }, function(e){ sw.disabled = false; toast(e.message); }); };
+  p.appendChild(h('div', { class:'bellh' }, [h('div', { class:'grow' }, [h('b', { text:'Уведомления' }), h('small', { class:'muted', text:ios ? 'На iPhone — только из приложения на экране «Домой»' : !PUSH.ok ? 'Этот браузер не умеет уведомления' : on ? 'Включены на этом устройстве' : 'Выключены на этом устройстве' })]), ios || !PUSH.ok ? null : sw]));
+  if (ios) p.appendChild(h('small', { class:'muted bellhint', text:'Safari → «Поделиться» → «На экран Домой», откройте Домилию со значка и включите здесь.' }));
+  var list = h('div', { class:'belll' }); if (!L.length) list.appendChild(h('div', { class:'belle', text:'Новых сообщений нет' }));
+  L.slice(0, 8).forEach(function(x){ list.appendChild(h('button', { class:'belli' + (x.urg ? ' urg' : '') + (x.cl ? ' cl' : ''), type:'button', onclick:function(){ close(); x.go(); } }, [h('b', { text:x.t }), h('span', { text:String(x.x).slice(0, 110) }), h('small', { text:x.at ? fWhen(x.at) : '' })])); });
+  p.appendChild(list); p.appendChild(h('div', { class:'bellf' }, [btn('', 'Все сообщения', 'lt xs', function(){ close(); MSGTAB = 'team'; go('feed'); }), chatUnread() ? btn('', 'Заказчики', 'lt xs', function(){ close(); MSGTAB = 'cl'; go('feed'); }) : null]));
+  document.body.appendChild(p); var r = $('#bell').getBoundingClientRect(); p.style.top = (r.bottom + 8) + 'px'; if (innerWidth < 520){ p.style.left = '8px'; p.style.right = '8px'; p.style.width = 'auto'; } else p.style.right = Math.max(8, innerWidth - r.right - 4) + 'px';
+  setTimeout(function(){ document.addEventListener('click', out, true); }, 0); }
+function bellPut(){ var bar = $('.main .bar'); if (!bar || !SRV.on()) return; var b = $('#bell'); if (!b){ b = h('button', { id:'bell', class:'bell', type:'button', onclick:bellPanel }); var s = $('#gsb'), r = $('#barR'); bar.insertBefore(b, s || r); } bellDraw(); }
+go = (function(f){ return function(){ var r = f.apply(this, arguments); try { bellPut(); } catch(e){} return r; }; })(go);
+navBadges = (function(f){ return function(){ f.apply(this, arguments); try { bellDraw(); } catch(e){} }; })(navBadges);
+setInterval(function(){ try { bellDraw(); } catch(e){} }, 15000);
+
+/* ================= САМООБНОВЛЕНИЕ: приложение и .apk сами подхватывают новую версию ================= */
+var APPV = (function(){ var s = [].slice.call(document.scripts).map(function(x){ return x.src; }).filter(function(u){ return /app\.js\?v=/.test(u); })[0]; return s ? s.split('v=')[1] : ''; })();
+function updCheck(){ if (!APPV || location.protocol !== 'https:') return; fetch('/app.html?_=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){ var m = t.match(/app\.js\?v=([a-z0-9]+)/); if (!m || m[1] === APPV) return;
+  var busy = $('.dlg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+  if (!busy && document.visibilityState === 'visible'){ location.reload(); return; }
+  if (!$('.updb')) document.body.appendChild(h('button', { class:'updb', type:'button', onclick:function(){ location.reload(); } }, [h('b', { text:'Вышло обновление' }), h('span', { text:'Нажмите, чтобы обновить' })])); }).catch(function(){}); }
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') updCheck(); });
+setInterval(updCheck, 5 * 60000); setTimeout(updCheck, 20000);
+
 /* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
 var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];
 function custStep(c){ var D = S.deals.filter(function(d){ return d.cid === c.id; }), O = S.objs.filter(function(o){ return o.cid === c.id; }), k = -1;
