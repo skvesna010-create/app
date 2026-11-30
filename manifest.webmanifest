@@ -5,15 +5,36 @@
   "start_url": "/app.html#myobjs",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F4F5F4",
-  "theme_color": "#111614",
+  "background_color": "#16191B",
+  "theme_color": "#16191B",
   "lang": "ru",
   "id": "/app.html",
   "orientation": "portrait",
   "prefer_related_applications": false,
-  "related_applications": [{ "platform": "webapp", "url": "https://app.domilia.ru/manifest.webmanifest" }],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://app.domilia.ru/manifest.webmanifest"
+    }
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
