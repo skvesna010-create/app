@@ -6617,7 +6617,7 @@ if (!ICO.bell) ICO.bell = '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="
 if (!ICO.belloff) ICO.belloff = '<path d="M6 16V11a6 6 0 0 1 9-5.2M18 11v5l2 2H4l2-2"/><path d="M10 20a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/>';
 pushBar = function(){ return null; };
 PUSH.has = null; PUSH.err = '';
-function pushIsOn(){ return PUSH.ok && typeof Notification !== 'undefined' && Notification.permission === 'granted' && (PUSH.has === null ? localStorage.getItem('dproPush') === '1' : PUSH.has); }
+function pushIsOn(){ return PUSH.ok && typeof Notification !== 'undefined' && Notification.permission === 'granted' && localStorage.getItem('dproPush') !== '0'; }
 /* настоящее состояние: есть ли подписка у браузера; если разрешение дано, а подписки нет — оформляем сами (кроме случая «выключил вручную») */
 function pushSync(){ if (!PUSH.ok || !SRV.on() || !navigator.serviceWorker) return; navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){
   if (s){ PUSH.has = true; return SRV.req('POST', '/push/sub', { sub:s.toJSON() }).catch(function(){}); }

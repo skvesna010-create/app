@@ -987,7 +987,7 @@ a.btn.big{display:inline-flex;align-items:center;gap:8px;padding:13px 18px;font-
 }
 /* колокольчик */
 .bell{position:relative;width:40px;height:40px;flex:none;border:1px solid var(--line);background:#fff;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);padding:0}
-.bell .ic{width:20px;height:20px}.bell.off{color:#9AA2A6}
+.bell .ic{width:20px;height:20px}.bell{color:var(--g);border-color:#BFE8D9;background:var(--gl)}.bell.off{color:#9AA2A6;border-color:var(--line);background:#fff}
 .bellN{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}
 .bellp{position:fixed;z-index:200;width:min(360px,calc(100vw - 16px));background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.16);padding:12px;display:flex;flex-direction:column;gap:10px;max-height:calc(100dvh - 90px);overflow:auto}
 .bellh{display:flex;align-items:center;gap:10px}.bellh b{display:block;font-size:15px}.bellh small{font-size:12.5px}
