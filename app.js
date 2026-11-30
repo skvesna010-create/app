@@ -4280,14 +4280,14 @@ function allTasks(){ var L = [];
     if (d.measure && d.stage !== 'Отказ') L.push({ id:'m' + d.id, due:d.measure.slice(0, 10), time:d.measure.slice(11, 16), type:'measure', title:'Замер — ' + client(d.cid).name + (client(d.cid).addr ? ', ' + client(d.cid).addr : ''), who:d.mgr, did:d.id, done:d.measure < today(), ro:1 }); });
   S.objs.forEach(function(o){ if (o.status !== 'В работе') return; (o.stages || []).forEach(function(st){ if (st.plan && !st.done) L.push({ id:'s' + st.id, due:st.plan, time:'', type:'acceptance', title:'Этап «' + st.name + '» — №' + o.num + ' ' + o.name, who:o.prorab, oid:o.id, done:false, ro:1 }); }); });
   return L.sort(function(a, b){ return (a.due + a.time) < (b.due + b.time) ? -1 : 1; }); }
-function taskDone(x, v){ if (x.ref){ x.ref.done = v; if (v) x.ref.doneAt = new Date().toISOString(); } else if (x.dref){ x.dref[1].done = v; } save(); }
+function taskDoneP(x, v){ if (x.ref){ x.ref.done = v; if (v) x.ref.doneAt = new Date().toISOString(); } else if (x.dref){ x.dref[1].done = v; } save(); }
 function taskDlg(pre, after){ var t = Object.assign({ id:uid(), type:'call', note:'', due:today(), time:'', who:me().id || '', oid:'', did:'', done:false, at:new Date().toISOString(), by:me().id || '' }, pre || {}), isNew = !S.tasks.some(function(x){ return x.id === t.id; });
   var box = dlg(isNew ? 'Новое дело' : 'Дело', [h('div', { class:'chs' }, TT.map(function(x){ var b = h('button', { class:'chip sm' + (t.type === x[0] ? ' on' : ''), onclick:function(){ t.type = x[0]; $$('.dlg .chs .chip').forEach(function(y){ y.classList.remove('on'); }); b.classList.add('on'); } }, [ic(x[1]), x[2]]); return b; })),
     field('Что сделать', area(t, 'note', 'Например: перезвонить по смете, уточнить плитку')), h('div', { class:'grid3' }, [field('Дата', inp(t, 'due', 'date')), field('Время', inp(t, 'time', 'time')), field('Ответственный', sel(t, 'who', [['', 'Без ответственного']].concat(S.crew.filter(function(c){ return !c.to; }).map(function(c){ return [c.id, c.name]; }))))]),
     field('Объект', sel(t, 'oid', [['', '—']].concat(S.objs.filter(function(o){ return o.status !== 'Отказ'; }).map(function(o){ return [o.id, '№' + o.num + ' ' + o.name]; })))),
     h('div', { class:'row' }, [isNew ? null : h('button', { class:'btn red', text:'Удалить', onclick:function(){ S.tasks.splice(S.tasks.indexOf(t), 1); save(); box.remove(); if (after) after(); } }), h('span', { class:'sp' }), btn('check', 'Сохранить', '', function(){ if (isNew) S.tasks.push(t); logA('Дело: ' + ttOf(t.type)[2] + (t.note ? ' — ' + t.note : '')); save(); box.remove(); if (after) after(); })])]); }
 function taskRow(x, after){ var late = !x.done && x.due < today(), c = x.who && byId(S.crew, x.who), o = x.oid && byId(S.objs, x.oid), d = x.did && byId(S.deals, x.did);
-  var ck = h('input', { type:'checkbox', disabled:!!x.ro }); ck.checked = !!x.done; ck.onchange = function(){ taskDone(x, ck.checked); if (after) after(); };
+  var ck = h('input', { type:'checkbox', disabled:!!x.ro }); ck.checked = !!x.done; ck.onchange = function(){ taskDoneP(x, ck.checked); if (after) after(); };
   return h('div', { class:'task' + (x.done ? ' done' : '') + (late ? ' late' : '') }, [ck, h('span', { class:'te' }, [ic(ttOf(x.type)[1])]), h('div', { class:'grow', onclick:function(){ if (x.ref) taskDlg(x.ref, after); else if (x.did) go('deal', x.did); else if (x.oid) go('obj', x.oid + '|stages'); } }, [h('b', { text:x.title }), h('small', { class:'muted', text:[late ? 'просрочено · ' + fdate(x.due) : (x.due === today() ? 'сегодня' : fdate(x.due)), x.time, c ? c.name : 'без ответственного', o ? '№' + o.num : ''].filter(Boolean).join(' · ') })])]); }
 /* ---------- КАЛЕНДАРЬ ---------- */
 V.cal = function(w, a){ title('Календарь');
@@ -6253,7 +6253,7 @@ V.myobjs = function(w, id){ var m = me(), lead = typeof teamAdmin === 'function'
       h('div', { class:'cabm' }, [h('span', { class:'pill ' + (today0 ? 'g' : 'y'), text:today0 ? 'отчёт за сегодня есть' : 'нет отчёта за сегодня' }), h('small', { class:'muted', text:last ? 'последний: ' + fdate(last.at) : 'отчётов ещё не было' }), h('small', { class:'muted', text:'фото и видео: ' + ph })]),
       h('div', {}, [h('small', { class:'muted', text:'Видео для соцсетей: ' + vs.n + ' из 6' + (vs.extra ? ' + дополнительных ' + vs.extra : '') }), vrow]),
       h('div', { class:'row' }, [btn('build', 'Отчёт', '', function(){ fNewDlg('report', { oid:o.id, rk:'day', chk:CHK.day.map(function(t){ return [t, false]; }) }); }),
-        btn('play', 'Видео', 'lt', function(){ vidDlg(o); }), btn('', 'Журнал объекта', 'lt', function(){ go('obj', o.id + '|log'); })])]));
+        btn('play', 'Видео', 'lt', function(){ vidDlg(o); }), btn('', 'Открыть объект', 'lt', function(){ go('obj', o.id + '|log'); })])]));
   });
   if (tasks.length){ w.appendChild(h('h3', { class:'cabt', text:'Задачи' })); var tb = h('div', { class:'flist' }); tasks.forEach(function(x){ tb.appendChild(fCard(x)); }); w.appendChild(tb); }
   if (!own && myRep.length){ w.appendChild(h('h3', { class:'cabt', text:'Последние отчёты' })); var rb = h('div', { class:'flist' }); myRep.slice(0, 10).forEach(function(x){ rb.appendChild(fCard(x)); }); w.appendChild(rb); }
@@ -6266,7 +6266,7 @@ function vidDlg(o){ var vs = vidState(o.id), bx = dlg('Какое видео?', 
 OTABS.splice(1, 0, ['log', 'Журнал']);
 OTF.log = function(w, o){ var F = objFeed(o.id), vs = vidState(o.id), prs = prorabsOf();
   var ps = sel(o, 'prorab', [['', '— не назначен —']].concat(prs.map(function(c){ return [c.id, c.name]; })), function(){ save(); go('obj', o.id + '|log'); });
-  w.appendChild(card('Кто ведёт объект', [h('div', { class:'grid2' }, [field('Прораб', ps, 'объект появится у него в «Моих объектах»'), field('ЖК', inp(o, 'jk', 'text', function(){ save(); }, { placeholder:'ЖК «…»' }))])]));
+  w.appendChild(card('Кто ведёт объект', [h('div', { class:'grid2' }, [field('Прораб', ps, 'объект появится у него в «Моём дне»'), field('ЖК', inp(o, 'jk', 'text', function(){ save(); }, { placeholder:'ЖК «…»' }))])]));
   w.appendChild(card('Видео для соцсетей · ' + vs.n + ' из 6', [h('div', { class:'vslots' }, VK.slice(0, 6).map(function(k){ var s = vs[k[0]]; return h('span', { class:'vs ' + (s || ''), text:k[1] + (s === 'ok' ? ' — принято' : s === 'sent' ? ' — на проверке' : '') }); })),
     h('div', { class:'row' }, [btn('play', 'Отметить видео', 'lt', function(){ vidDlg(o); }), btn('build', 'Отчёт за сегодня', 'lt', function(){ fNewDlg('report', { oid:o.id, rk:'day', chk:CHK.day.map(function(t){ return [t, false]; }) }); })])]));
   var box = h('div', { class:'flist' }); if (!F.length) box.appendChild(empty('По объекту ещё нет отчётов, задач и чеков. Всё, что прораб отправляет с этим объектом, появится здесь.')); F.forEach(function(x){ box.appendChild(fCard(x)); });
@@ -6334,7 +6334,7 @@ function todayCard(id, own){ var L = todayItems(id); if (!L.length) return null;
     return h('div', { class:'tdi' + (x.ok ? ' ok' : x.late ? ' late' : x.info ? ' info' : ''), onclick:x.act || null }, [h('span', { class:'tdm', text:x.ok ? '✓' : x.late ? '!' : x.info ? '·' : '○' }), h('div', {}, [h('b', { text:x.text }), h('small', { text:x.sub || '' })])]); }))], 'tdc'); }
 
 /* --- кто что забыл: сводка для руководителя --- */
-function forgotCard(){ var wd = zxWd(), people = S.crew.filter(function(c){ return !c.to && objsOf(c.id).some(function(o){ return o.prorab === c.id; }); });
+function whoForgotCard(){ var wd = zxWd(), people = S.crew.filter(function(c){ return !c.to && objsOf(c.id).some(function(o){ return o.prorab === c.id; }); });
   var rows = people.map(function(c){ var L = objsOf(c.id).filter(function(o){ return o.prorab === c.id; }), noRep = L.filter(function(o){ return !objFeed(o.id).some(function(x){ return x.t === 'report' && isToday(x.at); }); }),
     late = FEED().filter(function(x){ return x.t === 'task' && (x.to || []).indexOf(c.id) > -1 && fLate(x); }).length, vid = L.reduce(function(a, o){ return a + vidState(o.id).n; }, 0),
     last = FEED().filter(function(x){ return x.by === c.id && x.t === 'report'; })[0], wait = FEED().filter(function(x){ return x.by === c.id && x.t === 'report' && !x.ok; }).length; var far = FEED().filter(function(x){ return x.by === c.id && x.t === 'report' && isToday(x.at) && typeof camCheck === 'function' && camCheck(x).bad; }).length;
@@ -6351,9 +6351,9 @@ function forgotCard(){ var wd = zxWd(), people = S.crew.filter(function(c){ retu
   return card('Кто что забыл — ' + fdate(today()), kids); }
 
 V.myobjs = (function(f){ return function(w, id){ f(w, id); var m = me(), lead = typeof teamAdmin === 'function' && teamAdmin(); id = id || m.id || '';
-  if (!id){ if (lead){ var e = $('.empty', w); if (e) e.remove(); w.appendChild(forgotCard()); } return; }
+  if (!id){ if (lead){ var e = $('.empty', w); if (e) e.remove(); w.appendChild(whoForgotCard()); } return; }
   var t = todayCard(id, id === m.id), k = $('.kpim', w); if (t){ if (k) k.before(t); else w.appendChild(t); }
-  if (lead && id === m.id){ var fc = forgotCard(), sel0 = $('.cabsel', w); if (sel0) sel0.after(fc); else w.prepend(fc); } }; })(V.myobjs);
+  if (lead && id === m.id){ var fc = whoForgotCard(), sel0 = $('.cabsel', w); if (sel0) sel0.after(fc); else w.prepend(fc); } }; })(V.myobjs);
 /* --- подсказка прямо в окне отчёта и видео --- */
 fNewDlg = (function(f){ return function(kind, preset){ var r = f.apply(this, arguments); if (kind === 'report' && preset && preset.rk){ setTimeout(function(){ var box = $('.dlg.fdlg .card'); if (!box || $('.gdh', box)) return;
   var s = GUIDE.prorab[1].filter(function(x){ return x[0] === (preset.rk === 'video' ? 'Как снимать видео (6 на объект)' : 'Как фотографировать'); })[0]; if (!s) return;
@@ -6627,7 +6627,7 @@ function tel(p){ return String(p || '').replace(/[^\d+]/g, ''); }
 V.client = function(w, id){ var c = byId(S.clients, id); if (!c){ go('clients'); return; } var st = custStep(c), D = st.D, O = st.O, cost = can('cost');
   title(c.name || 'Заказчик'); $('#barR').appendChild(btn('', '← Все заказчики', 'lt', function(){ go('clients'); }));
   /* шапка: кто, как связаться, где он в пути */
-  var path = h('div', { class:'cpath' + (st.lost ? ' lost' : '') }, CPATH.map(function(p, i){ return h('div', { class:'cps' + (i < st.k ? ' done' : i === st.k ? ' cur' : '') }, [h('i', { text:i < st.k ? '✓' : String(i + 1) }), h('span', { text:p[1] })]); }));
+  var path = h('div', { class:'cpath' + (st.lost ? ' lost' : '') }, CPATH.map(function(p, i){ return h('div', { class:'cpst' + (i < st.k ? ' done' : i === st.k ? ' cur' : '') }, [h('i', { text:i < st.k ? '✓' : String(i + 1) }), h('span', { text:p[1] })]); }));
   w.appendChild(h('div', { class:'card chead' }, [h('div', { class:'row' }, [avatar({ name:c.name || '?' }), h('div', { class:'grow' }, [h('h2', { text:c.name || 'Без имени' }), h('small', { class:'muted', text:[c.phone, c.addr].filter(Boolean).join(' · ') + (st.lost ? ' · отказ' : '') })]),
       c.phone ? h('a', { class:'btn', href:'tel:' + tel(c.phone) }, [ic('phone'), h('span', { text:'Позвонить' })]) : null]), path]));
   /* быстрые действия */

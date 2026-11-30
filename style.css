@@ -914,11 +914,68 @@ h2.zsec{font-size:15px;margin:22px 0 10px;padding-top:14px;border-top:1px solid 
 .msgsw{margin-bottom:12px}.msgsw .n{color:var(--red);font-weight:700}
 /* карточка заказчика */
 .chead h2{margin:0;font-size:20px}.chead .row{align-items:center;gap:12px}
-.cpath{display:flex;gap:4px;margin-top:14px;flex-wrap:wrap}.cps{flex:1;min-width:80px;display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:6px;background:#F4F5F4;font-size:12.5px;color:var(--muted)}
-.cps i{font-style:normal;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700}
-.cps.done{background:var(--gl);color:var(--g2)}.cps.done i{border-color:var(--g);color:var(--g)}.cps.cur{background:var(--ink);color:#fff;font-weight:600}.cps.cur i{border-color:#fff}
-.cpath.lost .cps.cur{background:var(--red)}
+.cpath{display:flex;gap:4px;margin-top:14px;flex-wrap:wrap}.cpst{flex:1;min-width:80px;display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:6px;background:#F4F5F4;font-size:12.5px;color:var(--muted)}
+.cpst i{font-style:normal;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700}
+.cpst.done{background:var(--gl);color:var(--g2)}.cpst.done i{border-color:var(--g);color:var(--g)}.cpst.cur{background:var(--ink);color:#fff;font-weight:600}.cpst.cur i{border-color:#fff}
+.cpath.lost .cpst.cur{background:var(--red)}
 .cact{margin:12px 0;gap:8px}.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.cobj{display:flex;flex-direction:column;gap:8px;margin:0}.cobj .row{gap:6px;flex-wrap:wrap}
 .clist{display:flex;flex-direction:column}.cli{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}.cli:last-child{border-bottom:0}.cli:hover{background:#FAFBFA}
 .cli > div:not(.grow):not(.ava){flex-basis:100%;font-size:13px}.crow{flex-wrap:nowrap}
 a.btn.big{display:inline-flex;align-items:center;gap:8px;padding:13px 18px;font-size:15px;margin:6px 0 10px;text-decoration:none}
+/* ================= ТЕЛЕФОН: ровная сетка, читаемые шрифты, удобные касания ================= */
+@media (max-width:640px){
+  html{-webkit-text-size-adjust:100%}
+  /* шапка: заголовок в одну строку, кнопки переносятся под него */
+  .bar{flex-wrap:wrap;row-gap:8px}
+  #ttl{font-size:19px;line-height:1.25;min-width:0;flex:1 1 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #barR{flex-wrap:wrap;gap:6px}
+  #barR:has(.btn){flex-basis:100%;order:3}
+  #barR .btn{flex:0 1 auto}
+  .tfil > .sp{display:none}.tfil > input,.tfil > select{flex:1 1 100%;width:100%}.tfil .seg{flex:1 1 100%;overflow-x:auto;flex-wrap:nowrap}
+  /* показатели — ровной сеткой 2×2, ничего не обрезано */
+  .kpim,.grid4.kpim{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:visible;margin:0 0 12px;padding:0}
+  .kpim>*{min-width:0!important;padding:11px 12px}
+  .kpim .kv,.grid4.kpim b:first-child,.kpi b{font-size:19px;word-break:break-word}
+  .kpim small,.grid4.kpim span,.kpi span{font-size:12.5px;line-height:1.35}
+  .grid2,.grid3{grid-template-columns:minmax(0,1fr)!important}
+  /* строки с кнопками переносятся, а не вылезают за край */
+  .row{flex-wrap:wrap}
+  .card{padding:14px;border-radius:10px}
+  .card h3{font-size:16px}
+  /* минимальный размер текста — 12.5 px */
+  small,.muted,.pill,.tabs button,th,table.mcard td::before,.fmb small,.cabm small{font-size:12.5px}
+  .pill{padding:3px 8px}
+  /* поля ввода 16 px — iPhone не увеличивает страницу при вводе */
+  input,select,textarea{font-size:16px!important}
+  table.lines select.wsel,.lrow select.wsel{width:100%;max-width:100%}
+  .paysel{flex-wrap:wrap;max-width:100%;min-width:0}.paysel select{max-width:100%;min-width:0}
+  select{max-width:100%}
+  /* касания: кнопки не меньше 40 px */
+  .btn,button.btn,.tabs button{min-height:40px}
+  .btn.xs{min-height:34px;padding:6px 10px}
+  /* вкладки прокручиваются пальцем, без полосы */
+  .tabs,.ftabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar,.ftabs::-webkit-scrollbar{display:none}
+  .tabs button,.ftabs button{flex:none;white-space:nowrap}
+  /* карточка заказчика */
+  .cpath{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .cpst{min-width:0;padding:7px 6px;font-size:12.5px}
+  .cgrid{grid-template-columns:minmax(0,1fr)}
+  .chead h2{font-size:18px}
+  /* «Мой день» */
+  .cabgrid{grid-template-columns:minmax(0,1fr)!important}
+  .vslots{gap:5px}.vs{font-size:12px;padding:4px 7px}
+  .tdi b{font-size:14px}
+  /* сводка «Кто что забыл»: карточки сотрудников */
+  table.fgt.mcard td{font-size:13.5px}
+  /* окна — на всю ширину, кнопка «Отправить» всегда видна */
+  .dlg .card{max-height:calc(100dvh - 24px);overflow-y:auto}
+  .dlg .row.fact{position:sticky;bottom:-14px;background:#fff;padding:10px 0;margin-bottom:-14px;z-index:2}
+  /* место под нижней панелью */
+  #view{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* медиа */
+  .fmed.big .fmc img.fph,.fmed.big img.fph{width:calc(33vw - 22px);height:calc(33vw - 22px)}
+  .mvbar{flex-wrap:wrap}
+  h2.zsec{font-size:14px;margin:18px 0 8px}
+  .peek .seg button,.pstg button{white-space:normal;line-height:1.2;font-size:12.5px;padding:6px 4px;min-height:34px;overflow-wrap:anywhere}
+}
