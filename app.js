@@ -6616,8 +6616,14 @@ instDo = function(){ go('getapp'); };
 if (!ICO.bell) ICO.bell = '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>';
 if (!ICO.belloff) ICO.belloff = '<path d="M6 16V11a6 6 0 0 1 9-5.2M18 11v5l2 2H4l2-2"/><path d="M10 20a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/>';
 pushBar = function(){ return null; };
-function pushIsOn(){ return localStorage.getItem('dproPush') === '1' && PUSH.ok && typeof Notification !== 'undefined' && Notification.permission === 'granted'; }
-function pushOff(){ return (PUSH.ok ? navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(s){ if (!s) return; var ep = s.endpoint; return SRV.req('POST', '/push/unsub', { endpoint:ep }).catch(function(){}).then(function(){ return s.unsubscribe(); }); }).then(function(){ localStorage.setItem('dproPush', '0'); }); }
+PUSH.has = null; PUSH.err = '';
+function pushIsOn(){ return PUSH.ok && typeof Notification !== 'undefined' && Notification.permission === 'granted' && (PUSH.has === null ? localStorage.getItem('dproPush') === '1' : PUSH.has); }
+/* настоящее состояние: есть ли подписка у браузера; если разрешение дано, а подписки нет — оформляем сами (кроме случая «выключил вручную») */
+function pushSync(){ if (!PUSH.ok || !SRV.on() || !navigator.serviceWorker) return; navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){
+  if (s){ PUSH.has = true; return SRV.req('POST', '/push/sub', { sub:s.toJSON() }).catch(function(){}); }
+  PUSH.has = false; if (Notification.permission === 'granted' && localStorage.getItem('dproPush') !== '0') return pushOn().then(function(){ PUSH.has = true; }, function(e){ PUSH.err = e.message; }); }).then(function(){ try { bellDraw(); } catch(e){} }); }
+setTimeout(pushSync, 2500); document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') setTimeout(pushSync, 800); });
+function pushOff(){ PUSH.has = false; return (PUSH.ok ? navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(s){ if (!s) return; var ep = s.endpoint; return SRV.req('POST', '/push/unsub', { endpoint:ep }).catch(function(){}).then(function(){ return s.unsubscribe(); }); }).then(function(){ localStorage.setItem('dproPush', '0'); }); }
 function bellNews(){ var L = []; FEED().filter(function(x){ return fVis(x) && fNew(x); }).forEach(function(x){ L.push({ at:x.at, t:(FT[x.t] || FT.task)[0] + ' · ' + fName(x.by), x:x.title || x.text || '', go:function(){ go('fitem', x.id); }, urg:x.urg === 2 }); });
   S.objs.forEach(function(o){ if (typeof canChat !== 'function' || !canChat(o)) return; var n = unread(o); if (!n) return; var last = (o.msgs || []).filter(function(m){ return m.f === 'c'; }).slice(-1)[0] || {};
     L.push({ at:last.a || '', t:'Заказчик · №' + o.num + ' ' + (o.addr || o.name || ''), x:(n > 1 ? n + ' новых: ' : '') + (last.x || (last.i ? 'фото' : 'новое сообщение')), go:function(){ go('obj', o.id + '|client'); }, cl:1 }); });
@@ -6627,8 +6633,9 @@ function bellDraw(){ var b = $('#bell'); if (!b) return; var on = pushIsOn(), n 
 function bellPanel(){ var old = $('.bellp'); if (old){ old.remove(); return; } var on = pushIsOn(), ios = pushIOS() && !pushStandalone(), L = bellNews();
   var p = h('div', { class:'bellp' }), close = function(){ p.remove(); document.removeEventListener('click', out, true); }, out = function(e){ if (!p.contains(e.target) && e.target.closest('#bell') == null) close(); };
   var sw = h('button', { class:'bsw' + (on ? ' on' : ''), type:'button', title:on ? 'Выключить' : 'Включить' }, [h('i')]);
-  sw.onclick = function(){ sw.disabled = true; (on ? pushOff() : pushOn()).then(function(){ toast(on ? 'Уведомления выключены на этом устройстве' : 'Уведомления включены'); close(); bellDraw(); }, function(e){ sw.disabled = false; toast(e.message); }); };
+  sw.onclick = function(){ sw.disabled = true; sw.classList.toggle('on', !on); (on ? pushOff() : pushOn().then(function(){ PUSH.has = true; PUSH.err = ''; })).then(function(){ toast(on ? 'Уведомления выключены на этом устройстве' : 'Уведомления включены'); close(); bellDraw(); }, function(e){ sw.disabled = false; sw.classList.toggle('on', on); PUSH.err = e.message; var m = $('.bellerr', p); if (m) m.textContent = e.message; else sw.closest('.bellh').after(h('div', { class:'hint y bellerr', text:e.message })); bellDraw(); }); };
   p.appendChild(h('div', { class:'bellh' }, [h('div', { class:'grow' }, [h('b', { text:'Уведомления' }), h('small', { class:'muted', text:ios ? 'На iPhone — только из приложения на экране «Домой»' : !PUSH.ok ? 'Этот браузер не умеет уведомления' : on ? 'Включены на этом устройстве' : 'Выключены на этом устройстве' })]), ios || !PUSH.ok ? null : sw]));
+  if (PUSH.err && !on) p.appendChild(h('div', { class:'hint y bellerr', text:'Не включилось: ' + PUSH.err }));
   if (ios) p.appendChild(h('small', { class:'muted bellhint', text:'Safari → «Поделиться» → «На экран Домой», откройте Домилию со значка и включите здесь.' }));
   var list = h('div', { class:'belll' }); if (!L.length) list.appendChild(h('div', { class:'belle', text:'Новых сообщений нет' }));
   L.slice(0, 8).forEach(function(x){ list.appendChild(h('button', { class:'belli' + (x.urg ? ' urg' : '') + (x.cl ? ' cl' : ''), type:'button', onclick:function(){ close(); x.go(); } }, [h('b', { text:x.t }), h('span', { text:String(x.x).slice(0, 110) }), h('small', { text:x.at ? fWhen(x.at) : '' })])); });
@@ -6648,6 +6655,14 @@ function updCheck(){ if (!APPV || location.protocol !== 'https:') return; fetch(
   if (!$('.updb')) document.body.appendChild(h('button', { class:'updb', type:'button', onclick:function(){ location.reload(); } }, [h('b', { text:'Вышло обновление' }), h('span', { text:'Нажмите, чтобы обновить' })])); }).catch(function(){}); }
 document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') updCheck(); });
 setInterval(updCheck, 5 * 60000); setTimeout(updCheck, 20000);
+
+/* --- меню: открыта только одна папка, остальные закрываются --- */
+renderNav = (function(f){ return function(){ f.apply(this, arguments); $$('#nav .ngr').forEach(function(g){ var hd = $('.ngh', g); if (!hd || hd.__acc) return; hd.__acc = 1;
+  hd.addEventListener('click', function(){ setTimeout(function(){ if (g.classList.contains('cl')) return; var u = uiGet(), c = u.navClosed || {};
+    $$('#nav .ngr').forEach(function(o){ if (o === g) return; o.classList.add('cl'); var k = o.getAttribute('data-g'); if (k) c[k] = true; }); var k0 = g.getAttribute('data-g'); if (k0) c[k0] = false;
+    u.navClosed = c; try { localStorage.setItem('dproUI', JSON.stringify(u)); } catch(e){} }, 0); }); });
+  /* при переходе — открыта папка текущего раздела */
+}; })(renderNav);
 
 /* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
 var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];

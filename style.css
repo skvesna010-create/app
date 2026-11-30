@@ -953,10 +953,16 @@ a.btn.big{display:inline-flex;align-items:center;gap:8px;padding:13px 18px;font-
   /* касания: кнопки не меньше 40 px */
   .btn,button.btn,.tabs button{min-height:40px}
   .btn.xs{min-height:34px;padding:6px 10px}
-  /* вкладки прокручиваются пальцем, без полосы */
-  .tabs,.ftabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .tabs::-webkit-scrollbar,.ftabs::-webkit-scrollbar{display:none}
-  .tabs button,.ftabs button{flex:none;white-space:nowrap}
+  /* вкладки целиком на экране: переносятся рядами, ничего не обрезано */
+  .tabs,.ftabs,.msgsw,.tmtabs{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;gap:6px;border-bottom:0!important;margin-left:0!important;margin-right:0!important;padding:0!important;background:none!important}
+  .tabs button,.ftabs button{flex:1 1 auto;white-space:nowrap;justify-content:center;text-align:center;border:1px solid var(--line)!important;background:#fff!important;border-radius:8px!important;padding:8px 10px!important;font-size:13.5px!important;min-height:38px;color:var(--ink)}
+  .tabs button.on,.ftabs button.on{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}
+  .tabs button.on .n,.ftabs button.on i{color:#fff}
+  .tabs button::after,.ftabs button::after{display:none!important}
+  /* круглая кнопка «+» не закрывает текст */
+  .ffab{bottom:calc(84px + env(safe-area-inset-bottom))}
+  #view{padding-bottom:calc(170px + env(safe-area-inset-bottom))!important}
+  #barR:has(> .btn:only-child) .btn{flex:0 0 auto}
   /* карточка заказчика */
   .cpath{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
   .cpst{min-width:0;padding:7px 6px;font-size:12.5px}
