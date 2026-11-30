@@ -6137,6 +6137,7 @@ V.crew = function(w, a){ var tab = a || 'people';
 function teamPeople(w){ var adm = teamAdmin() || can('crew'); orgPos();
   if (adm) $('#barR').appendChild(btn('plus', 'Добавить сотрудника', '', function(){ teamAddDlg(); }));
   w.appendChild(h('p', { class:'muted tmhint', text:'Все сотрудники компании. Нажмите на человека — вся информация о нём в одной карточке: должность, руководитель, вход в программу, зарплата. Свободные должности показаны пунктиром — нажмите, чтобы назначить человека.' }));
+  if (!me().id && adm) w.appendChild(h('div', { class:'hint y', html:'<b>Сначала поставьте себя.</b> Нажмите на должность «Директор» ниже и отметьте «Это я» — тогда вас можно будет назначать прорабом на объекты, а в «Моих объектах» появятся ваши объекты.' }));
   var q = h('input', { type:'search', placeholder:'Поиск по имени, телефону, должности' }), box = h('div'); w.appendChild(q); w.appendChild(box);
   q.oninput = draw; draw();
   function draw(){ box.innerHTML = ''; var f = q.value.trim().toLowerCase(), act = S.crew.filter(function(c){ return !c.to && (!f || [c.name, c.phone, c.posName, c.role].join(' ').toLowerCase().indexOf(f) > -1); });
@@ -6165,6 +6166,9 @@ function teamAddDlg(posCode){ orgPos();
   var posS = h('select', {}, [h('option', { value:'', text:'— выберите должность —' })].concat(orgPos().map(function(p){ var o = h('option', { value:p.code, text:p.name + (holders(p.code).length ? '' : ' (свободно)') }); if (p.code === c.pos) o.selected = true; return o; })).concat([h('option', { value:'__other', text:'Другая (мастер, подсобник…)' })]));
   var other = h('select', {}, ROLES.map(function(r){ return h('option', { value:r, text:r }); })), otherF = field('Кто именно', other); otherF.style.display = 'none';
   var give = h('input', { type:'checkbox' }); give.checked = true;
+  var srvU = typeof SRV !== 'undefined' && SRV.on() ? SRV.get().user : null, meNo = !me().id, self = h('input', { type:'checkbox' }); self.checked = meNo && posCode === 'Д';
+  var selfRow = meNo ? h('label', { class:'chk' }, [self, h('span', { text:' Это я — привязать к моему входу (тогда меня можно ставить прорабом и ответственным на объекты)' })]) : null;
+  self.onchange = function(){ giveRow.style.display = self.checked ? 'none' : ''; sees.style.display = self.checked ? 'none' : ''; adv.style.display = self.checked ? 'none' : ''; };
   var roleS = h('select', {}, AROLES.filter(function(r){ return r[0] !== 'owner' && (me().role === 'owner' || me().solo || r[0] !== 'admin'); }).map(function(r){ return h('option', { value:r[0], text:r[1] }); }));
   var sees = h('div', { class:'hint b' }), adv = h('details', { class:'tmadv' }, [h('summary', { text:'Изменить права' }), field('Права как у', roleS, 'обычно не нужно — права подобраны по должности')]);
   function upd(){ var v = posS.value; otherF.style.display = v === '__other' ? '' : 'none';
@@ -6173,14 +6177,17 @@ function teamAddDlg(posCode){ orgPos();
     var p = posBy(v), b = p && posBoss(v); boss.textContent = p ? 'Отдел: ' + p.dept + '. Руководитель: ' + (b ? fName(b) : 'директор') + ' — проставится сам.' : ''; }
   var boss = h('small', { class:'muted' });
   posS.onchange = upd; give.onchange = function(){ adv.style.display = give.checked ? '' : 'none'; upd(); }; roleS.onchange = function(){ f.role = roleS.value; upd(); };
-  var nm = inp(c, 'name', 'text', null, { placeholder:'Иванов Иван' }), ph = inp(c, 'phone', 'tel', null, { placeholder:'+7 …' });
+  var giveRow; var nm = inp(c, 'name', 'text', null, { placeholder:'Иванов Иван' }), ph = inp(c, 'phone', 'tel', null, { placeholder:'+7 …' });
   var box = dlg('Новый сотрудник', [h('div', { class:'grid2' }, [field('Имя и фамилия', nm), field('Телефон', ph)]), field('Должность', posS), otherF, boss,
-    h('label', { class:'chk' }, [give, h('span', { text:' Дать вход в программу (придёт ссылка-приглашение)' })]), sees, adv,
+    selfRow, giveRow = h('label', { class:'chk' }, [give, h('span', { text:' Дать вход в программу (придёт ссылка-приглашение)' })]), sees, adv,
     h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Отмена', 'lt', function(){ box.remove(); }), btn('check', 'Добавить', '', ok)])]);
-  upd(); setTimeout(function(){ nm.focus(); }, 50);
+  upd(); if (self.checked) self.onchange(); if (meNo && srvU && !c.name) { c.name = srvU.name || ''; nm.value = c.name; } setTimeout(function(){ nm.focus(); }, 50);
   function ok(){ if (!c.name.trim()) return toast('Впишите имя');
     var v = posS.value; if (!v) return toast('Выберите должность');
     if (v === '__other'){ c.pos = ''; c.role = other.value; } else { c.pos = v; c.role = (posBy(v) || {}).name || ''; }
+    if (self.checked){ S.crew.push(c); c.acc = { role:(srvU && srvU.role) || 'owner' }; try { orgApply(); } catch(e){} save();
+      if (srvU) SRV.req('PATCH', '/users/' + srvU.id, { crew_id:c.id, name:c.name }).then(function(){ var x = SRV.get(); x.user.crew_id = c.id; x.user.name = c.name; SRV.set(x); renderNav(); box.remove(); toast('Готово: это вы'); go('crew', 'people'); }, function(e){ toast(e.message); });
+      else { localStorage.setItem('dproMe', c.id); box.remove(); renderNav(); go('crew', 'people'); } return; }
     S.crew.push(c); if (give.checked) c.acc = { role:f.role }; try { orgApply(); } catch(e){} save(); logA('Добавлен сотрудник: ' + c.name);
     if (give.checked && typeof SRV !== 'undefined' && SRV.on()) SRV.req('POST', '/invites', { crew_id:c.id, name:c.name, role:f.role }).then(function(j){ var k = ''; try { var sk = JSON.parse(localStorage.getItem('dprokey') || 'null'); if (sk) k = '&k=' + encodeURIComponent(sk.k); } catch(e){}
         var u = location.origin + location.pathname.replace(/[^\/]*$/, '') + '#join:' + j.token + k + (SRV.url() !== API_DEF ? '&s=' + encodeURIComponent(SRV.url()) : ''), txt = 'Здравствуйте, ' + c.name.split(' ')[0] + '! Вас добавили в рабочее приложение ' + (S.co.name || 'компании') + '. Откройте ссылку с телефона, придумайте логин и пароль — и вы внутри: ' + u;
@@ -6207,7 +6214,7 @@ CHKN.video = 'Видео для соцсетей';
 CHK.video = ['Начало: «Компания Домилия, ремонт квартир в Екатеринбурге…»', 'Полный проход по комнатам с комментарием: что сделано, как и почему', 'Назван ЖК, нет лиц, адреса, номера квартиры и документов', 'Оригинал отправлен директору в MAX файлом'];
 var fHookP = fHook; fHook = function(x, f){ fHookP(x, f); if (f.vk){ x.vk = f.vk; var v = VK.filter(function(k){ return k[0] === f.vk; })[0]; x.title = (x.oid ? fObjName(x.oid) + ': ' : '') + 'видео «' + (v ? v[1].replace(/^\d\.\s*/, '') : '') + '» ' + fdate(today()); } };
 var OPEN_ST = ['В работе', 'Утверждена', 'Отправлена', 'Черновик'];
-function prorabsOf(){ return S.crew.filter(function(c){ return !c.to && (c.pos === 'ПБ' || c.pos === 'РПО' || (c.acc && c.acc.role === 'prorab') || /прораб|бригадир/i.test(c.role || '')); }); }
+function prorabsOf(){ var my = (me() || {}).id; return S.crew.filter(function(c){ return !c.to && (c.id === my || c.pos === 'ПБ' || c.pos === 'РПО' || c.pos === 'Д' || (c.acc && ['prorab', 'owner', 'admin'].indexOf(c.acc.role) > -1) || /прораб|бригадир|директор/i.test(c.role || '')); }); }
 function objsOf(id){ return S.objs.filter(function(o){ return (o.prorab === id || o.manager === id || o.designer === id) && ['В работе', 'Утверждена'].indexOf(o.status) > -1; }); }
 function objFeed(oid){ return FEED().filter(function(x){ return x.oid === oid; }); }
 function vidState(oid){ var L = objFeed(oid).filter(function(x){ return x.rk === 'video'; }), out = {}; L.forEach(function(x){ var k = x.vk || 'extra'; if (!out[k] || x.ok) out[k] = x.ok ? 'ok' : 'sent'; }); out.n = VK.slice(0, 6).filter(function(k){ return out[k[0]]; }).length; out.extra = L.filter(function(x){ return (x.vk || 'extra') === 'extra'; }).length; return out; }
