@@ -6399,8 +6399,8 @@ function camLine(x){ var r = camCheck(x); if (!r.n) return null; var p = [];
 /* --- загрузка исходников на сервер (фото в полном размере, видео до 5 минут) --- */
 var UPQ = {};
 function mediaUrl(id, dl){ var s = SRV.get(); return SRV.url() + '/media/' + id + '?t=' + encodeURIComponent(s.token || '') + (dl ? '&dl=' + encodeURIComponent(dl) : ''); }
-function mediaUp(id, blob, ext){ var u = UPQ[id] = { p:0, blob:blob, ext:ext, err:'' }; return new Promise(function(ok){ if (!SRV.on()){ u.err = 'нет связи с сервером'; return ok(false); }
-  var x = new XMLHttpRequest(); x.open('PUT', SRV.url() + '/media/' + id + '?name=' + ext); x.setRequestHeader('Authorization', 'Bearer ' + SRV.get().token); x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+function mediaUp(id, blob, ext, m){ var u = UPQ[id] = { p:0, blob:blob, ext:ext, m:m, err:'' }; return new Promise(function(ok){ if (!SRV.on()){ u.err = 'нет связи с сервером'; return ok(false); }
+  var x = new XMLHttpRequest(); x.open('PUT', SRV.url() + '/media/' + id + '?name=' + ext + (m ? '&oid=' + encodeURIComponent(m.oid || '') + '&n=' + encodeURIComponent(mName(m, m.oid)) : '')); x.setRequestHeader('Authorization', 'Bearer ' + SRV.get().token); x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
   x.upload.onprogress = function(e){ if (e.lengthComputable){ u.p = e.loaded / e.total; upDraw(); } };
   x.onload = function(){ if (x.status < 300){ delete UPQ[id]; upDraw(); ok(true); } else { u.err = 'ошибка ' + x.status; upDraw(); ok(false); } };
   x.onerror = function(){ u.err = 'нет связи'; upDraw(); ok(false); }; x.send(blob); }); }
@@ -6424,7 +6424,7 @@ fThumbs = (function(f){ return function(media, big){ if (!(media || []).some(fun
   media.forEach(function(m){ if (!m.cam){ var one = f([m], big); while (one.firstChild) box.appendChild(one.firstChild); return; }
     var im = h('img', { class:'fph', alt:'' }), cell = h('div', { class:'fmc' + (m.k === 'v' ? ' v' : '') }, [im, m.k === 'v' ? h('span', { class:'fmp' }, [ic('play')]) : null, h('small', { 'data-up':m.id })]);
     idbGet('ph', m.id).then(function(r){ if (r) im.src = big ? (r.full || r.th) : r.th; });
-    cell.onclick = function(e){ e.stopPropagation(); var u = UPQ[m.id]; if (u && u.err) { u.err = ''; mediaUp(m.id, u.blob, u.ext); return; } mView(m, m.oid); }; box.appendChild(cell); });
+    cell.onclick = function(e){ e.stopPropagation(); var u = UPQ[m.id]; if (u && u.err) { u.err = ''; mediaUp(m.id, u.blob, u.ext, u.m); return; } mView(m, m.oid); }; box.appendChild(cell); });
   setTimeout(upDraw, 0); return box; }; })(fThumbs);
 
 /* --- окно камеры --- */
@@ -6450,7 +6450,7 @@ function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.obj
     var big = (typeof ImageCapture !== 'undefined' && tr) ? new ImageCapture(tr).takePhoto().catch(function(){ return null; }) : Promise.resolve(null);
     big.then(function(bl){ if (bl) return bl; return fetch(frameUrl(4000, 0.92)).then(function(r){ return r.blob(); }); }).then(function(bl){ var url = URL.createObjectURL(bl);
       return Promise.all([shrink(url, 1600, 0.84), shrink(url, 360, 0.7)]).then(function(r){ URL.revokeObjectURL(url); return idbPut('ph', { id:id, full:r[0], th:r[1], at:at, geo:g, cam:1, oid:o.id }); })
-        .then(function(){ var m = { id:id, oid:o.id, k:'p', cam:1, at:at, geo:g, by:fMe(), srv:SRV.on() ? 1 : 0 }; list.push(m); made++; mdraw(); if (m.srv) mediaUp(id, bl, 'jpg'); }); }).catch(function(){ toast('Фото не сохранилось'); }); }
+        .then(function(){ var m = { id:id, oid:o.id, k:'p', cam:1, at:at, geo:g, by:fMe(), srv:SRV.on() ? 1 : 0 }; list.push(m); made++; mdraw(); if (m.srv) mediaUp(id, bl, 'jpg', m); }); }).catch(function(){ toast('Фото не сохранилось'); }); }
   function vstart(){ if (!vid.videoWidth) return toast('Камера ещё не готова'); if (typeof MediaRecorder === 'undefined') return toast('Этот телефон не умеет записывать видео в программе — обновите браузер');
     if (!SRV.on()) return toast('Видео загружается на сервер — войдите в программу с интернетом');
     var mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].filter(function(t){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] || '';
@@ -6458,7 +6458,7 @@ function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.obj
     chunks = []; var g0 = geoNow(), at = new Date().toISOString(), th = frameUrl(1600, 0.84); rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function(){ clearInterval(tick); tm.textContent = ''; var type = (rec.mimeType || mt || 'video/webm').split(';')[0], bl = new Blob(chunks, { type:type }), g = geoNow() || g0, id = 'f' + uid(); rec = null; mdraw();
       shrink(th, 360, 0.7).then(function(t){ return idbPut('ph', { id:id, full:th, th:t, at:at, geo:g, cam:1, oid:o.id, video:1 }); }).then(function(){
-        var m = { id:id, oid:o.id, k:'v', cam:1, at:at, geo:g, by:fMe(), srv:1, mt:type, sec:Math.round((Date.now() - t0) / 1000) }; list.push(m); made++; mdraw(); mediaUp(id, bl, /mp4/.test(type) ? 'mp4' : 'webm'); toast('Видео сохранено, загружается'); }); };
+        var m = { id:id, oid:o.id, k:'v', cam:1, at:at, geo:g, by:fMe(), srv:1, mt:type, sec:Math.round((Date.now() - t0) / 1000) }; list.push(m); made++; mdraw(); mediaUp(id, bl, /mp4/.test(type) ? 'mp4' : 'webm', m); toast('Видео сохранено, загружается'); }); };
     rec.start(1000); t0 = Date.now(); tick = setInterval(function(){ var s = Math.round((Date.now() - t0) / 1000); tm.textContent = '● ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' из 5:00'; if (s >= MAXS && rec) rec.stop(); }, 500); mdraw(); }
   shot.onclick = function(){ if (mode === 'p') return photo(); if (rec) rec.stop(); else vstart(); };
   mp.onclick = function(){ if (rec) return; mode = mode === 'p' ? 'v' : 'p'; mdraw(); start(); };
@@ -6489,6 +6489,27 @@ OTF.log = (function(f){ return function(w, o){ f(w, o); var lead = typeof teamAd
   var mc = card(h('div', { class:'row' }, [h('h3', { text:'Фото и видео объекта — ' + (M.length - nv) + ' фото, ' + nv + ' видео' }), h('span', { class:'sp' }), M.length ? btn('', 'Скачать всё', 'lt', function(){ mDownloadAll(M, o.id); }) : null]),
     [M.length ? fThumbs(M) : empty('Здесь соберутся все фото и видео из отчётов по объекту — в исходном качестве, для соцсетей.'), M.length ? h('small', { class:'muted', text:'Нажмите на фото или видео — откроется в полном качестве с кнопкой «Скачать».' }) : null]);
   c.after(mc); }; })(OTF.log);
+
+/* --- архив исходников на Яндекс Диске: настройка в «Данные и копия» --- */
+function gbTxt(b){ return b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' ГБ' : Math.round(b / 1048576) + ' МБ'; }
+function diskCard(){ var box = card('Архив фото и видео — Яндекс Диск', [h('small', { class:'muted', text:'Загружаю…' })]);
+  SRV.req('GET', '/disk/api/state').then(function(s){ var K = [];
+    K.push(h('p', { class:'muted', text:'Раз в неделю, в ночь на воскресенье, исходные фото и видео из отчётов переносятся с сервера на ваш Яндекс Диск — в папки «' + s.root + ' / объект / неделя». В программе остаются миниатюры и все записи: отчёты, KPI, проверка места съёмки работают как раньше. Открыть и скачать файл из программы можно и после переноса — он откроется с Диска.' }));
+    K.push(h('div', { class:'grid4 kpim' }, [kpi(gbTxt(s.local || 0), 'на сервере сейчас, файлов: ' + (s.localN || 0)), kpi(String(s.moved || 0), 'файлов перенесено на Диск'), s.disk ? kpi(gbTxt(s.disk.total - s.disk.used), 'свободно на Диске из ' + gbTxt(s.disk.total)) : kpi(s.connected ? '—' : 'нет', s.connected ? (s.diskErr || 'Диск не ответил') : 'Диск не подключён', s.connected ? 'y' : ''), kpi(s.lastRun ? fdate(String(s.lastRun).slice(0, 10)) : '—', s.lastStatus || 'переносов ещё не было')]));
+    if (!s.connected){
+      if (!s.app) K.push(h('div', { class:'hint y', text:'Архив подключается через то же приложение Яндекса, что и Директ. Сначала подключите приложение в программе «Директ» (ClientID и Client secret), потом вернитесь сюда.' }));
+      else { var code = h('input', { type:'text', inputmode:'numeric', placeholder:'Код со страницы Яндекса' });
+        K.push(h('ol', { class:'gd' }, [h('li', {}, ['Откройте ', h('a', { href:'https://oauth.yandex.ru', target:'_blank', rel:'noopener', text:'oauth.yandex.ru' }), ' → приложение Домилии (то же, что для Директа) → «Редактировать».']),
+          h('li', { text:'В разделе доступов добавьте «Яндекс Диск REST API»: «Запись в любом месте на Диске», «Чтение всего Диска», «Доступ к информации о Диске». Сохраните.' }),
+          h('li', {}, ['Нажмите ', h('b', { text:'«Получить код»' }), ' — войдите в тот аккаунт Яндекса, где Диск на 2 ТБ, разрешите доступ и скопируйте цифры.']), h('li', { text:'Вставьте код ниже и нажмите «Подключить Диск».' })]));
+        K.push(h('div', { class:'row' }, [btn('', 'Получить код', 'lt', function(){ window.open(s.authUrl, '_blank'); }), code, btn('check', 'Подключить Диск', '', function(){ SRV.req('POST', '/disk/api/code', { code:code.value }).then(function(j){ toast('Диск подключён' + (j.user ? ': ' + j.user : '')); go('data'); }, function(e){ toast(e.message); }); })])); } }
+    else { var root = h('input', { type:'text', value:s.root });
+      K.push(h('div', { class:'row' }, [field('Главная папка на Диске', root), btn('', 'Сохранить', 'lt', function(){ SRV.req('POST', '/disk/api/root', { root:root.value }).then(function(){ toast('Сохранено'); }); }), h('span', { class:'sp' }),
+        btn('', 'Перенести сейчас', '', function(){ toast('Переношу — это может занять несколько минут'); SRV.req('POST', '/disk/api/run', { all:true }).then(function(j){ toast(j.busy ? 'Перенос уже идёт' : j.status || 'Готово'); go('data'); }, function(e){ toast(e.message); }); }),
+        btn('', 'Отключить', 'lt', function(){ if (!confirm('Отключить Диск? Уже перенесённые файлы останутся на Диске, но открыть их из программы будет нельзя, пока не подключите снова.')) return; SRV.req('POST', '/disk/api/off').then(function(){ go('data'); }); })])); }
+    box.innerHTML = ''; box.appendChild(h('h3', { text:'Архив фото и видео — Яндекс Диск' })); K.forEach(function(k){ box.appendChild(k); }); }, function(e){ box.innerHTML = ''; box.appendChild(h('h3', { text:'Архив фото и видео — Яндекс Диск' })); box.appendChild(h('small', { class:'muted', text:e.message })); });
+  return box; }
+V.data = (function(f){ return function(w){ f.apply(this, arguments); var m = me(); if (!SRV.on() || !(m.role === 'owner' || m.role === 'admin')) return; var c = diskCard(), first = w.querySelector('.card'); if (first) first.before(c); else w.appendChild(c); }; })(V.data);
 
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
