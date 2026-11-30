@@ -874,3 +874,10 @@ select.orgadd{height:32px;font-size:13px}
 .tmst{display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap;font-size:12px}
 .tmcard.vac{border-style:dashed;background:transparent}.tmcard.vac .ava{background:var(--bg);color:var(--muted)}.tmcard.ro{cursor:default}
 .tmadv{margin:6px 0}.tmadv summary{cursor:pointer;color:var(--muted);font-size:13px}
+/* кабинет прораба */
+.cabsel{gap:10px;margin-bottom:12px}.cabsel select{width:auto;min-width:260px}
+.cabgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:12px}
+.cabo{display:flex;flex-direction:column;gap:10px;padding:16px}.cabh{cursor:pointer;display:flex;flex-direction:column;gap:2px}.cabh b{font-size:15px}.cabh:hover b{color:var(--g2)}
+.cabm{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.vslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.vs{font-size:11.5px;padding:3px 8px;border-radius:5px;border:1px dashed var(--line);color:var(--muted)}.vs.sent{border-style:solid;border-color:#d9b44a;color:#8a6100;background:var(--yl)}.vs.ok{border-style:solid;border-color:var(--g);color:var(--g2);background:var(--gl)}
+.cabt{margin:22px 0 8px}.persact{margin-bottom:12px;gap:8px}.btn.danger{color:var(--red)}

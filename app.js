@@ -5976,7 +5976,7 @@ var ORG0 = [
   ['ПМ', 'Проект-менеджер', 'Отдел продаж', 'РОП', null],
   ['РПО', 'Руководитель проектного отдела (производство)', 'Проектный отдел', 'Д', null],
   ['ДИ', 'Дизайнер интерьера', 'Проектный отдел', 'РПО', null],
-  ['ПБ', 'Прораб-бригада', 'Проектный отдел', 'РПО', null],
+  ['ПБ', 'Прораб', 'Проектный отдел', 'РПО', null],
   ['РОС', 'Руководитель отдела снабжения', 'Отдел снабжения', 'Д', null],
   ['ПРОС', 'Помощник РОС', 'Отдел снабжения', 'РОС', null],
   ['М', 'Маркетолог (руководитель отдела маркетинга)', 'Отдел маркетинга', 'Д', ['Маркетинговая стратегия на квартал', 'Акции, спецпредложения, предложения для отказников', 'Наполнение сайта, поиск мест размещения рекламы', 'Контроль СММ, контекстолога, дизайнера и видеографа']],
@@ -6200,6 +6200,85 @@ var accessVPerm = VPERM.access; VPERM.access = null;
   NAV2.forEach(function(g){ if (g[0] === 'team'){ rest = g[2].filter(function(it){ return ['crew', 'access', 'org'].indexOf(it[0]) < 0; }); g[2] = rest; } });
   for (var i = NAV2.length - 1; i >= 0; i--) if (NAV2[i][0] === 'team' && !NAV2[i][2].length) NAV2.splice(i, 1);
   var top = NAV2[0][2], at = top.map(function(it){ return it[0]; }).indexOf('feed'); top.splice(at > -1 ? at + 1 : top.length, 0, ['crew', 'team', 'Команда']); })();
+
+/* ================= КАБИНЕТ ПРОРАБА: мои объекты, отчёты и видео по каждому объекту; руководитель видит кабинет любого сотрудника ================= */
+var VK = [['start', '1. Старт объекта'], ['dem', '2. Демонтаж'], ['eng', '3. Инженерия'], ['rough', '4. Черновые'], ['fine', '5. Чистовые'], ['end', '6. Финал'], ['extra', 'Дополнительное']];
+CHKN.video = 'Видео для соцсетей';
+CHK.video = ['Начало: «Компания Домилия, ремонт квартир в Екатеринбурге…»', 'Полный проход по комнатам с комментарием: что сделано, как и почему', 'Назван ЖК, нет лиц, адреса, номера квартиры и документов', 'Оригинал отправлен директору в MAX файлом'];
+var fHookP = fHook; fHook = function(x, f){ fHookP(x, f); if (f.vk){ x.vk = f.vk; var v = VK.filter(function(k){ return k[0] === f.vk; })[0]; x.title = (x.oid ? fObjName(x.oid) + ': ' : '') + 'видео «' + (v ? v[1].replace(/^\d\.\s*/, '') : '') + '» ' + fdate(today()); } };
+var OPEN_ST = ['В работе', 'Утверждена', 'Отправлена', 'Черновик'];
+function prorabsOf(){ return S.crew.filter(function(c){ return !c.to && (c.pos === 'ПБ' || c.pos === 'РПО' || (c.acc && c.acc.role === 'prorab') || /прораб|бригадир/i.test(c.role || '')); }); }
+function objsOf(id){ return S.objs.filter(function(o){ return (o.prorab === id || o.manager === id || o.designer === id) && ['В работе', 'Утверждена'].indexOf(o.status) > -1; }); }
+function objFeed(oid){ return FEED().filter(function(x){ return x.oid === oid; }); }
+function vidState(oid){ var L = objFeed(oid).filter(function(x){ return x.rk === 'video'; }), out = {}; L.forEach(function(x){ var k = x.vk || 'extra'; if (!out[k] || x.ok) out[k] = x.ok ? 'ok' : 'sent'; }); out.n = VK.slice(0, 6).filter(function(k){ return out[k[0]]; }).length; out.extra = L.filter(function(x){ return (x.vk || 'extra') === 'extra'; }).length; return out; }
+function isToday(iso){ return iso && String(iso).slice(0, 10) === today(); }
+
+/* быстрый объект: адрес, ЖК, клиент — без сметы. Для объектов, которых ещё нет в программе */
+function quickObj(pre, done){ pre = pre || {}; var f = { addr:'', jk:'', cn:'', cp:'', what:'Квартира под ключ', pr:pre.prorab || '' };
+  var prs = prorabsOf(), prS = sel(f, 'pr', [['', '— кто ведёт —']].concat(prs.map(function(c){ return [c.id, c.name]; })));
+  var box = dlg('Объект без сметы', [h('small', { class:'muted', text:'Для объекта, которого ещё нет в программе: чтобы вести по нему отчёты, фото и видео. Смету можно добавить позже.' }),
+    field('Адрес', inp(f, 'addr', 'text', null, { placeholder:'ул. Репина, 105, кв. 12' })), h('div', { class:'grid2' }, [field('ЖК', inp(f, 'jk', 'text', null, { placeholder:'ЖК «Солнечный»' })), field('Что делаем', sel(f, 'what', ['Квартира под ключ', 'Санузел под ключ', 'Частичный ремонт', 'Другое']))]),
+    h('div', { class:'grid2' }, [field('Клиент', inp(f, 'cn', 'text', null, { placeholder:'Имя' })), field('Телефон клиента', inp(f, 'cp', 'tel', null, { placeholder:'+7 …' }))]), field('Прораб', prS),
+    h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Отмена', 'lt', function(){ box.remove(); }), btn('check', 'Создать объект', '', function(){
+      if (!f.addr.trim()) return toast('Впишите адрес');
+      var c = newClient(f.cn.trim() || 'Клиент', f.cp.trim()); c.addr = f.addr.trim();
+      var o = { id:uid(), num:S.set.num++, name:f.addr.trim() + ' · ' + f.what, cid:c.id, addr:f.addr.trim(), jk:f.jk.trim(), status:'В работе', at:today(), disc:0, rooms:[], stages:D.stages.map(function(s){ return { id:uid(), name:s[0], pct:s[1], plan:'', done:false, paid:false }; }), pays:[], prorab:f.pr, note:'', quick:1 };
+      S.objs.unshift(o); logA('Объект без сметы №' + o.num + ' — ' + o.addr); save(); box.remove(); toast('Объект №' + o.num + ' создан'); if (done) done(o); })])]);
+}
+
+/* кабинет: объекты человека с отчётами и видео. Свой — «Мои объекты»; руководитель выбирает любого */
+V.myobjs = function(w, id){ var m = me(), lead = typeof teamAdmin === 'function' && teamAdmin(); id = id || m.id || '';
+  var c = id && byId(S.crew, id), own = !id || id === m.id;
+  title(own ? 'Мои объекты' : 'Кабинет: ' + (c ? c.name : ''));
+  if (lead){ var ss = h('select', {}, [h('option', { value:'', text:'— выберите сотрудника —' })].concat(S.crew.filter(function(x){ return !x.to; }).map(function(x){ var o = h('option', { value:x.id, text:x.name + (x.posName || x.role ? ' · ' + (x.posName || x.role) : '') }); if (x.id === id) o.selected = true; return o; })));
+    ss.onchange = function(){ go('myobjs', ss.value); }; w.appendChild(h('div', { class:'row cabsel' }, [h('span', { class:'muted', text:'Чей кабинет смотреть:' }), ss])); }
+  $('#barR').appendChild(btn('plus', 'Объект без сметы', 'lt', function(){ quickObj({ prorab:c && (c.pos === 'ПБ' || (c.acc && c.acc.role === 'prorab')) ? c.id : (own ? m.id : '') }, function(){ go('myobjs', id); }); }));
+  if (!id){ w.appendChild(empty(lead ? 'Выберите сотрудника вверху — откроется его кабинет: объекты, отчёты, видео и задачи.' : 'Вы ещё не привязаны к сотруднику.')); return; }
+  var L = objsOf(id), tasks = FEED().filter(function(x){ return x.t === 'task' && (x.to || []).indexOf(id) > -1 && ['done', 'ok', 'cancel'].indexOf(x.st || 'new') < 0; }), myRep = FEED().filter(function(x){ return x.by === id && x.t === 'report'; });
+  var noRep = L.filter(function(o){ return !objFeed(o.id).some(function(x){ return x.t === 'report' && isToday(x.at); }); });
+  w.appendChild(h('div', { class:'grid4 kpim' }, [kpi(String(L.length), 'объектов в работе'), kpi(String(L.length - noRep.length) + ' из ' + L.length, 'отчётов за сегодня', noRep.length ? 'y' : 'g'), kpi(String(tasks.length), 'открытых задач'), kpi(String(myRep.filter(function(x){ return Date.now() - new Date(x.at) < 7 * 864e5; }).length), 'отчётов за 7 дней')]));
+  if (!L.length) w.appendChild(card(null, [empty((own ? 'За вами' : 'За ' + (c ? c.name : 'сотрудником')) + ' пока нет объектов. Назначьте прораба в объекте (вкладка «Мастера» или «Журнал») или создайте «Объект без сметы».')]));
+  var grid = h('div', { class:'cabgrid' }); w.appendChild(grid);
+  L.forEach(function(o){ var F = objFeed(o.id), last = F.filter(function(x){ return x.t === 'report'; })[0], vs = vidState(o.id), today0 = F.some(function(x){ return x.t === 'report' && isToday(x.at); }), ph = F.reduce(function(a, x){ return a + (x.media || []).length; }, 0);
+    var vrow = h('div', { class:'vslots' }, VK.slice(0, 6).map(function(k){ var s = vs[k[0]]; return h('span', { class:'vs ' + (s || ''), title:k[1] + (s === 'ok' ? ' — принято' : s === 'sent' ? ' — снято, ждёт проверки' : ' — не снято'), text:k[0] === 'start' ? 'Старт' : k[0] === 'end' ? 'Финал' : k[1].replace(/^\d\.\s*/, '') }); }));
+    grid.appendChild(h('div', { class:'card cabo' }, [
+      h('div', { class:'cabh', onclick:function(){ go('obj', o.id + '|log'); } }, [h('b', { text:'№' + o.num + ' ' + (o.addr || o.name) }), h('small', { class:'muted', text:[o.jk, o.status, o.quick ? 'без сметы' : ''].filter(Boolean).join(' · ') })]),
+      h('div', { class:'cabm' }, [h('span', { class:'pill ' + (today0 ? 'g' : 'y'), text:today0 ? 'отчёт за сегодня есть' : 'нет отчёта за сегодня' }), h('small', { class:'muted', text:last ? 'последний: ' + fdate(last.at) : 'отчётов ещё не было' }), h('small', { class:'muted', text:'фото и видео: ' + ph })]),
+      h('div', {}, [h('small', { class:'muted', text:'Видео для соцсетей: ' + vs.n + ' из 6' + (vs.extra ? ' + дополнительных ' + vs.extra : '') }), vrow]),
+      h('div', { class:'row' }, [btn('build', 'Отчёт', '', function(){ fNewDlg('report', { oid:o.id, rk:'day', chk:CHK.day.map(function(t){ return [t, false]; }) }); }),
+        btn('play', 'Видео', 'lt', function(){ vidDlg(o); }), btn('', 'Журнал объекта', 'lt', function(){ go('obj', o.id + '|log'); })])]));
+  });
+  if (tasks.length){ w.appendChild(h('h3', { class:'cabt', text:'Задачи' })); var tb = h('div', { class:'flist' }); tasks.forEach(function(x){ tb.appendChild(fCard(x)); }); w.appendChild(tb); }
+  if (!own && myRep.length){ w.appendChild(h('h3', { class:'cabt', text:'Последние отчёты' })); var rb = h('div', { class:'flist' }); myRep.slice(0, 10).forEach(function(x){ rb.appendChild(fCard(x)); }); w.appendChild(rb); }
+};
+/* какое видео снимаем */
+function vidDlg(o){ var vs = vidState(o.id), bx = dlg('Какое видео?', [h('small', { class:'muted', text:'№' + o.num + ' ' + (o.addr || o.name) + '. Полный проход с комментарием, начинается словами «Компания Домилия…». Оригинал — директору в MAX, сюда — отметка и короткая версия или кадры.' }),
+  h('div', { class:'fnew' }, VK.map(function(k){ return h('button', { class:'fn b-report', onclick:function(){ bx.remove(); fNewDlg('report', { oid:o.id, rk:'video', vk:k[0], chk:CHK.video.map(function(t){ return [t, false]; }) }); setTimeout(function(){ var t = $('.dlg.fdlg .card h3'); if (t && t.firstChild) t.firstChild.textContent = 'Видео: ' + k[1].replace(/^\d\.\s*/, ''); }, 30); } }, [ic('play'), h('div', {}, [h('b', { text:k[1] }), h('small', { text:vs[k[0]] === 'ok' ? 'уже принято' : vs[k[0]] === 'sent' ? 'снято, ждёт проверки' : k[0] === 'extra' ? 'интересный узел, «как правильно» — идёт в бонус' : 'ещё не снято' })])]); }))]); }
+
+/* вкладка объекта «Журнал»: всё по объекту в одном месте */
+OTABS.splice(1, 0, ['log', 'Журнал']);
+OTF.log = function(w, o){ var F = objFeed(o.id), vs = vidState(o.id), prs = prorabsOf();
+  var ps = sel(o, 'prorab', [['', '— не назначен —']].concat(prs.map(function(c){ return [c.id, c.name]; })), function(){ save(); go('obj', o.id + '|log'); });
+  w.appendChild(card('Кто ведёт объект', [h('div', { class:'grid2' }, [field('Прораб', ps, 'объект появится у него в «Моих объектах»'), field('ЖК', inp(o, 'jk', 'text', function(){ save(); }, { placeholder:'ЖК «…»' }))])]));
+  w.appendChild(card('Видео для соцсетей · ' + vs.n + ' из 6', [h('div', { class:'vslots' }, VK.slice(0, 6).map(function(k){ var s = vs[k[0]]; return h('span', { class:'vs ' + (s || ''), text:k[1] + (s === 'ok' ? ' — принято' : s === 'sent' ? ' — на проверке' : '') }); })),
+    h('div', { class:'row' }, [btn('play', 'Отметить видео', 'lt', function(){ vidDlg(o); }), btn('build', 'Отчёт за сегодня', 'lt', function(){ fNewDlg('report', { oid:o.id, rk:'day', chk:CHK.day.map(function(t){ return [t, false]; }) }); })])]));
+  var box = h('div', { class:'flist' }); if (!F.length) box.appendChild(empty('По объекту ещё нет отчётов, задач и чеков. Всё, что прораб отправляет с этим объектом, появится здесь.')); F.forEach(function(x){ box.appendChild(fCard(x)); });
+  w.appendChild(card('Журнал: отчёты, фото, видео, задачи, чеки — ' + F.length, [box])); };
+
+/* карточка сотрудника: кабинет, уволить, удалить */
+V.person = (function(f){ return function(w, id){ f(w, id); var c = byId(S.crew, id); if (!c || !(typeof teamAdmin === 'function' && teamAdmin())) return;
+  function used(){ var keep = S.crew; S.crew = []; try { return JSON.stringify(S).indexOf('"' + c.id + '"') > -1; } finally { S.crew = keep; } }
+  function offSrv(){ if (typeof SRV === 'undefined' || !SRV.on()) return Promise.resolve(); return SRV.req('GET', '/users').then(function(L){ var u = (L || []).filter(function(x){ return x.crew_id === c.id; })[0]; if (u) return SRV.req('PATCH', '/users/' + u.id, { active:false }); }).catch(function(e){ toast('Вход на сервере не отключился: ' + e.message); }); }
+  var bar = h('div', { class:'row persact' }, [btn('build', 'Открыть кабинет', '', function(){ go('myobjs', c.id); }), h('span', { class:'sp' }),
+    c.to ? btn('', 'Вернуть на работу', 'lt', function(){ delete c.to; save(); go('person', c.id); }) : btn('', 'Уволить', 'lt', function(){ if (!confirm(c.name + ' — уволить? Вход в программу отключится, история работы сохранится.')) return; c.to = today(); var r = c.acc; delete c.acc; save(); offSrv().then(function(){ logA('Уволен: ' + c.name); go('crew', 'people'); }); }),
+    btn('', 'Удалить', 'lt danger', function(){ if (used()) return alert('У ' + c.name + ' уже есть история в программе (объекты, отчёты, сделки или выплаты). Удалить нельзя — нажмите «Уволить»: человек пропадёт из списков, а история сохранится.');
+      if (!confirm('Удалить «' + c.name + '» насовсем? Подходит для тестовой или ошибочной записи.')) return; S.crew = S.crew.filter(function(x){ return x.id !== c.id; }); save(); offSrv().then(function(){ logA('Удалён сотрудник: ' + c.name); toast('Удалено'); go('crew', 'people'); }); })]);
+  var first = w.querySelector('.card'); if (first) first.before(bar); else w.appendChild(bar); }; })(V.person);
+
+/* меню: «Мои объекты» — для прорабов и руководителей */
+(function(){ var top = NAV2[0][2], at = top.map(function(it){ return it[0]; }).indexOf('crew'); top.splice(at > -1 ? at : 1, 0, ['myobjs', 'build', 'Мои объекты']); })();
+/* «Прораб-бригада» → «Прораб»: прораб ведёт объекты отдельно от бригад и мастеров */
+var goPr0 = go; go = function(){ try { if (S.org && S.org.pos) S.org.pos.forEach(function(p){ if (p.code === 'ПБ' && p.name === 'Прораб-бригада'){ p.name = 'Прораб'; S.crew.forEach(function(c){ if (c.pos === 'ПБ') c.posName = 'Прораб'; }); save(); } }); } catch(e){} return goPr0.apply(this, arguments); };
 
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
