@@ -6523,6 +6523,8 @@ var ARCHO = null;
 makeDoc = (function(f){ return function(kind, o){ ARCHO = o; return f.apply(this, arguments); }; })(makeDoc);
 docOpen = archWrap(docOpen, function(){ return ARCHO; }, function(a){ return a[0]; });
 pdfClient = archWrap(pdfClient, function(a){ return a[0]; }, function(a){ return 'Смета №' + a[0].num; });
+/* в серверном режиме плашка «данные в этом браузере» не нужна */
+V.data = (function(f){ return function(w){ f.apply(this, arguments); if (!SRV.on()) return; [].slice.call(w.querySelectorAll('.hint.y')).forEach(function(x){ if (/в этом браузере/.test(x.textContent)){ x.className = 'hint g'; x.innerHTML = 'Данные хранятся на сервере компании и общие для всех сотрудников. Резервная копия базы делается на сервере каждый день; «Скачать копию» — дополнительная копия на ваш компьютер.'; } }); }; })(V.data);
 
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
