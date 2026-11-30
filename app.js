@@ -6759,6 +6759,61 @@ V.stats = (function(f){ return function(w, a){ f.apply(this, arguments); var u =
   var J = S.deals.filter(function(d){ return d.junk && (!from || (d.at || '') >= from); }); if (!J.length) return; var R = {}; J.forEach(function(d){ R[d.junk] = (R[d.junk] || 0) + 1; });
   w.appendChild(card('Не целевые заявки · ' + J.length + ' — в конверсию не входят', [h('div', { class:'fun' }, Object.keys(R).sort(function(a, b){ return R[b] - R[a]; }).map(function(k){ return h('div', { class:'fr' }, [h('span', { text:k }), h('div', { class:'fbar' }, [h('i', { style:'width:' + Math.max(3, R[k] / J.length * 100) + '%;background:#9AA2A6' })]), h('b', { text:String(R[k]) })]); }))])); }; })(V.stats);
 
+/* ================= CRM, этап 2: карточка сделки — слева данные, справа одна лента всего, что было с клиентом ================= */
+function tlItems(d){ var L = [], o = d.oid && byId(S.objs, d.oid), c = client(d.cid);
+  (d.hist || []).forEach(function(e){ var t = e.t || '', k = /^Звонок/.test(t) ? 'call' : /^Примечание|^Встреча/.test(t) ? 'note' : / → /.test(t) ? 'stage' : /^Выезд/.test(t) ? 'visit' : /^Автоматически|^Автозадача|по правилу|по сценарию/.test(t) ? 'auto' : /^Задача|^Выполнено/.test(t) ? 'task' : /^Не целевая/.test(t) ? 'junk' : 'sys'; L.push({ at:e.at, k:k, t:(k === 'call' || k === 'note') ? t.replace(/^(Примечание|Звонок|Встреча): /, '') : t }); });
+  if (o){ (o.msgs || []).forEach(function(m){ if (m.f === 'sys') L.push({ at:m.a, k:'sys', t:m.x }); else L.push({ at:m.a, k:m.f === 'c' ? 'in' : 'out', who:m.f === 'c' ? (c.name || 'Заказчик') : (m.w || 'Мы'), t:m.x || '', img:m.i }); });
+    (o.cdocs || []).forEach(function(x){ L.push({ at:x.at, k:'doc', t:'Документ в кабинете: «' + x.t + '»' + (x.sign ? ' — отправлен на подпись' : '') }); if (x.cl) L.push({ at:x.cl.at, k:'sign', t:'Заказчик подписал «' + x.t + '» (' + x.cl.fio + ')' }); });
+    (o.pays || []).forEach(function(p){ if (p.kind === 'in') L.push({ at:(p.d || '') + 'T12:00:00', k:'pay', t:'Оплата от заказчика ' + rub(p.sum) + (p.note ? ' · ' + p.note : '') }); });
+    if (o.cab && o.cab.lastView) L.push({ at:o.cab.lastView, k:'view', t:'Заказчик открыл кабинет' + (o.cab.views > 1 ? ' (всего ' + o.cab.views + ' раз)' : '') }); }
+  (d.tasks || []).forEach(function(t){ if (t.done && t.doneAt) L.push({ at:t.doneAt.length === 10 ? t.doneAt + 'T18:00:00' : t.doneAt, k:'done', t:'Сделано: ' + (t.title || 'дело') }); });
+  return L.filter(function(x){ return x.at; }).sort(function(a, b){ return a.at < b.at ? 1 : -1; }); }
+var TLI = { call:['phone', 'Звонок'], note:['note', 'Примечание'], stage:['funnel', 'Этап'], visit:['pin', 'Выезд'], auto:['zap', 'Автоматически'], task:['cal', 'Задача'], done:['check', 'Сделано'], junk:['x', 'Не целевая'], sys:['dot', ''], in:['chat', 'Заказчик'], out:['send', 'Мы'], doc:['pdf', 'Документ'], sign:['sign', 'Подпись'], pay:['wallet', 'Оплата'], view:['eye', 'Кабинет'] };
+function tlCard(d, redraw){ var o = d.oid && byId(S.objs, d.oid), c = client(d.cid), f = { k:'note', x:'', due:dayAdd(1) };
+  var box = h('div', { class:'card tl' }), list = h('div', { class:'tll' });
+  /* запланировано: открытые дела и выезды — всегда наверху */
+  var T = openTasks(d).filter(function(t){ return !t.visit; }).sort(function(a, b){ return (a.due || '') < (b.due || '') ? -1 : 1; }), VZ = S.tasks.filter(function(t){ return t.visit && t.did === d.id && !t.done; });
+  var plan = h('div', { class:'tlp' }, [h('b', { text:'Запланировано' })].concat(T.length || VZ.length ? [] : [h('div', { class:'hint r', text:'Нет следующего шага — поставьте задачу ниже, чтобы заявка не потерялась.' })]));
+  VZ.forEach(function(t){ plan.appendChild(h('div', { class:'tlpi v' }, [ic('pin'), h('div', { class:'grow' }, [h('b', { text:visitName(t.type) + ' · ' + fdate(t.due) + (t.time ? ' ' + t.time : '') }), h('small', { class:'muted', text:[t.addr, (t.team || []).map(crewName).join(', ')].filter(Boolean).join(' · ') })])])); });
+  T.forEach(function(t){ var late = t.due < today(), ck = h('input', { type:'checkbox' }); ck.onchange = function(){ if (t.dref || d.tasks.indexOf(t) < 0){ t.done = true; } else { t.done = true; } t.doneAt = new Date().toISOString(); logD(d, 'Выполнено: ' + (t.title || t.note || 'дело')); save(); redraw(); };
+    plan.appendChild(h('label', { class:'tlpi' + (late ? ' late' : '') }, [ck, h('div', { class:'grow' }, [h('b', { text:t.title || t.note || 'Дело' }), h('small', { text:(late ? 'просрочено · ' : '') + fdate(t.due) + (t.time ? ' ' + t.time : '') })])])); });
+  box.appendChild(plan);
+  /* поле ввода: примечание · звонок · задача · клиенту */
+  var KS = [['note', 'Примечание'], ['call', 'Итог звонка'], ['task', 'Задача'], ['msg', 'Клиенту']], tabs = h('div', { class:'tlk' }), ta = h('textarea', { rows:'3' }), extra = h('div', { class:'tle' });
+  function kd(){ tabs.innerHTML = ''; KS.forEach(function(k){ tabs.appendChild(h('button', { type:'button', class:f.k === k[0] ? 'on' : '', text:k[1], onclick:function(){ f.k = k[0]; kd(); } })); });
+    ta.placeholder = { note:'Что важно по клиенту: пожелания, бюджет, договорённости…', call:'Итог разговора: о чём договорились, что дальше', task:'Что сделать: перезвонить, отправить смету, назначить замер…', msg:o && o.cab ? 'Сообщение заказчику — уйдёт в чат его кабинета' : 'Сообщение заказчику — откроется ' + chName(chOf(c)) }[f.k];
+    extra.innerHTML = '';
+    if (f.k === 'task'){ var di = inp(f, 'due', 'date'); extra.appendChild(h('div', { class:'row' }, [[0, 'Сегодня'], [1, 'Завтра'], [3, 'Через 3 дня'], [7, 'Через неделю']].map(function(x){ return btn('', x[1], 'lt xs', function(){ f.due = dayAdd(x[0]); di.value = f.due; }); }).concat([di]))); }
+    if (f.k === 'msg'){ var Q = lines3('quick'); if (Q.length) extra.appendChild(h('div', { class:'chs' }, Q.map(function(q){ return h('button', { type:'button', class:'chip sm', text:q[0], onclick:function(){ ta.value = fillT(q[1] || '', d); ta.focus(); } }); }))); } }
+  kd();
+  function send(){ var x = ta.value.trim(); if (!x) return toast('Напишите текст');
+    if (f.k === 'note') logD(d, 'Примечание: ' + x);
+    if (f.k === 'call'){ logD(d, 'Звонок: ' + x); if (d.stage === pipeOf(d).stages[0].n && !d.firstAt) d.firstAt = Date.now(); }
+    if (f.k === 'task'){ dealTask(d, x, f.due); d.next = f.due; d.todo = x; }
+    if (f.k === 'msg'){ if (o && o.cab && o.cab.issue && typeof REMOTE !== 'undefined' && REMOTE.post){ var mm = me(), cr = mm.id && byId(S.crew, mm.id), ev = { t:'m', f:'s', x:x, w:cr ? cr.name : S.co.name, r:cr ? (cr.posName || cr.role || '') : '', a:new Date().toISOString() }, loc = Object.assign({}, ev, { pend:1 }); o.msgs = o.msgs || []; o.msgs.push(loc);
+        REMOTE.post(o, ev).then(function(j){ delete loc.pend; loc.gid = j.id; save(); }, function(e){ o.msgs.splice(o.msgs.indexOf(loc), 1); toast(e.message); save(); redraw(); }); }
+      else { sendMsg(c, x); logD(d, 'Сообщение клиенту (' + chName(chOf(c)) + '): ' + x.slice(0, 200)); } }
+    ta.value = ''; save(); redraw(); }
+  box.appendChild(h('div', { class:'tlc' }, [tabs, ta, extra, h('div', { class:'row' }, [h('span', { class:'sp' }), btn('send', 'Добавить', '', send)])]));
+  ta.onkeydown = function(e){ if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); send(); } };
+  /* лента */
+  var F = { only:'' }, fb = h('div', { class:'tlf' });
+  function draw(){ list.innerHTML = ''; var L = tlItems(d).filter(function(x){ return !F.only || (F.only === 'chat' ? (x.k === 'in' || x.k === 'out') : F.only === 'calls' ? (x.k === 'call' || x.k === 'note') : (x.k === 'stage' || x.k === 'auto' || x.k === 'sys' || x.k === 'task' || x.k === 'done')); }), day = '';
+    if (!L.length) list.appendChild(h('div', { class:'muted', style:'padding:12px 0', text:'Пока пусто.' }));
+    L.forEach(function(x){ var dd = String(x.at).slice(0, 10); if (dd !== day){ day = dd; list.appendChild(h('div', { class:'tld', text:dd === today() ? 'Сегодня' : dd === dayAdd(-1) ? 'Вчера' : fdate(dd) })); }
+      var I = TLI[x.k] || TLI.sys, tm = new Date(x.at), hm = isNaN(tm) ? '' : tm.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+      list.appendChild(h('div', { class:'tli k-' + x.k }, [h('span', { class:'tlic' }, [ic(I[0])]), h('div', { class:'grow' }, [h('small', { class:'muted', text:[x.who || I[1], hm].filter(Boolean).join(' · ') }), h('div', { class:'tlt', text:x.t }), x.img ? h('img', { src:x.img, class:'tlimg', onclick:function(){ viewer(x.img); } }) : null])])); }); }
+  [['', 'Всё'], ['chat', 'Переписка'], ['calls', 'Звонки и заметки'], ['sys', 'Этапы и задачи']].forEach(function(b){ fb.appendChild(h('button', { type:'button', class:F.only === b[0] ? 'on' : '', text:b[1], onclick:function(){ F.only = b[0]; $$('button', fb).forEach(function(x){ x.classList.remove('on'); }); this.classList.add('on'); draw(); } })); });
+  box.appendChild(fb); box.appendChild(list); draw(); return box; }
+if (!ICO.eye) ICO.eye = '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+if (!ICO.dot) ICO.dot = '<circle cx="12" cy="12" r="3"/>';
+if (!ICO.x) ICO.x = '<path d="M6 6l12 12M18 6L6 18"/>';
+V.deal = (function(f){ return function(w, id){ var d = byId(S.deals, id); if (!d) return f.apply(this, arguments);
+  var L = h('div', { class:'dll' }), R = h('div', { class:'dlr' }); f.call(this, L, id);
+  $$('.card', L).forEach(function(c){ var t = (($('h3', c) || {}).textContent || '').trim(); if (c.classList.contains('feedk') || /^История|^Быстрые ответы|^Задачи и дожим/.test(t)) c.remove(); });
+  var redraw = function(){ var y = window.scrollY; go('deal', id); window.scrollTo(0, y); };
+  R.appendChild(tlCard(d, redraw)); w.appendChild(h('div', { class:'dlay' }, [L, R])); }; })(V.deal);
+
 /* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
 var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];
 function custStep(c){ var D = S.deals.filter(function(d){ return d.cid === c.id; }), O = S.objs.filter(function(o){ return o.cid === c.id; }), k = -1;
