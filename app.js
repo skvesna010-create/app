@@ -6862,6 +6862,41 @@ function dupDlg(){ var L = dupGroups(); var box = dlg('Дубли клиенто
 V.crm = (function(f){ return function(w, a){ f.apply(this, arguments); viewsBar(w); var b = $('.kb', w); if (b){ kdApply(b); kbTouch(b); }
   var n = dupGroups().length, db = $$('.cviews .btn', w).filter(function(x){ return /Дубли/.test(x.textContent); })[0]; if (db && n) db.appendChild(h('span', { class:'bdg', text:String(n) })); }; })(V.crm);
 
+/* ================= CRM, этап 4: аналитика — дни до договора, где теряем, менеджеры, стоимость договора по каналу ================= */
+function wonDate(d){ if (d.wonAt) return d.wonAt; var e = (d.hist || []).filter(function(x){ return / → Договор/.test(x.t || ''); }).slice(-1)[0]; return e ? String(e.at).slice(0, 10) : ''; }
+function dDays(a, b){ if (!a || !b) return null; var x = (new Date(String(b).slice(0, 10)) - new Date(String(a).slice(0, 10))) / 864e5; return isNaN(x) ? null : Math.max(0, Math.round(x)); }
+function avg(L){ L = L.filter(function(x){ return x != null; }); return L.length ? Math.round(L.reduce(function(a, b){ return a + b; }, 0) / L.length) : null; }
+V.stats = (function(f){ return function(w, a){ f.apply(this, arguments); var cfg = crmCfg(), u = uiGet(), per = u.stPer || '30', pipe = cfg.pipes.filter(function(p){ return p.id === (u.crmPipe || 'main'); })[0] || cfg.pipes[0];
+  var from = per ? new Date(Date.now() - (+per) * 864e5).toISOString().slice(0, 10) : '', D = S.deals.filter(function(d){ return !d.junk && (d.pipe || 'main') === pipe.id && (!from || (d.at || '') >= from); }), N = pipe.stages.map(function(s){ return s.n; });
+  var won = D.filter(function(d){ return stOf(d).k === 'won'; }), lost = D.filter(function(d){ return stOf(d).k === 'lost'; }), act = D.filter(function(d){ return !stOf(d).k; });
+  var dw = won.map(function(d){ return dDays(d.at, wonDate(d)); }), avgW = avg(dw), avgCheck = won.length ? Math.round(won.reduce(function(s, d){ return s + (+d.sum || 0); }, 0) / won.length) : 0;
+  $$('.card', w).forEach(function(c){ var t = (($('h3', c) || {}).textContent || ''); if (/^По менеджерам/.test(t)) c.remove(); });
+  var anchor = w.querySelector('.card'); var K = h('div', { class:'grid4' }, [kpi(avgW != null ? avgW + ' дн.' : '—', 'в среднем от заявки до договора'), kpi(avgCheck ? rub(avgCheck) : '—', 'средний чек договора'), kpi(String(act.length), 'в работе сейчас'), kpi(String(act.filter(function(d){ var s = stOf(d); return +s.rot && daysOn(d) > +s.rot; }).length), 'застряли дольше нормы этапа', 'y')]);
+  if (anchor) anchor.before(K); else w.appendChild(K);
+  /* где теряем: на каком этапе отказываются */
+  var LS = {}; lost.forEach(function(d){ var i = Math.max(0, Math.min(N.length - 1, d.maxSt || 0)), k = N[i] || '—'; (LS[k] = LS[k] || []).push(d); });
+  var lk = Object.keys(LS).sort(function(a, b){ return N.indexOf(a) - N.indexOf(b); });
+  w.appendChild(card('Где теряем клиентов — на каком этапе был отказ · ' + lost.length, [lk.length ? h('div', { class:'fun' }, lk.map(function(k){ var L = LS[k], R = {}; L.forEach(function(d){ var r = d.lost || 'не указана'; R[r] = (R[r] || 0) + 1; }); var top = Object.keys(R).sort(function(a, b){ return R[b] - R[a]; }).slice(0, 2).map(function(r){ return r + ' (' + R[r] + ')'; }).join(', ');
+    return h('div', { class:'fr' }, [h('span', { text:k }), h('div', { class:'fbar' }, [h('i', { style:'width:' + Math.max(3, L.length / lost.length * 100) + '%;background:var(--red)' })]), h('b', { text:L.length + (top ? ' · ' + top : '') })]); })) : empty('Отказов за период нет.')]));
+  /* менеджеры: результат и активность */
+  var M = {}; D.forEach(function(d){ var k = d.mgr || '—', g = M[k] = M[k] || { n:0, w:0, s:0, r:[], calls:0, late:0, days:[] }; g.n++; if (stOf(d).k === 'won'){ g.w++; g.s += +d.sum || 0; g.days.push(dDays(d.at, wonDate(d))); } if (d.firstAt && d.ts) g.r.push((d.firstAt - d.ts) / 6e4);
+    g.calls += (d.hist || []).filter(function(x){ return /^Звонок|^Примечание|^Сообщение/.test(x.t || ''); }).length; if (openTasks(d).some(function(t){ return t.due < today(); })) g.late++; });
+  var mr = Object.keys(M).sort(function(a, b){ return M[b].s - M[a].s || M[b].n - M[a].n; }).map(function(k){ var g = M[k]; return [k === '—' ? 'Без ответственного' : crewName(k), String(g.n), String(g.w), g.n ? Math.round(g.w / g.n * 100) + '%' : '—', rub(g.s), avg(g.days) != null ? avg(g.days) + ' дн.' : '—', avg(g.r) != null ? ago(avg(g.r)) : '—', String(g.calls), g.late ? String(g.late) : '']; });
+  w.appendChild(card('Менеджеры: результат и работа с заявками', [mr.length ? table(['', 'Заявок', 'Договоров', 'Конверсия', 'Сумма', 'Дней до договора', 'Первый ответ', 'Звонков и заметок', 'С просрочкой'], mr, [1, 2, 3, 4, 5, 6, 7, 8]) : empty('Нет данных.')]));
+  /* стоимость заявки и договора по каналу: расходы вносятся по месяцам */
+  var m0 = (from || '2000-01-01').slice(0, 7), mm = today().slice(0, 7); cfg.spend = cfg.spend || {}; var SP = {};
+  Object.keys(cfg.spend).forEach(function(mk){ if (mk < m0 || mk > mm) return; Object.keys(cfg.spend[mk]).forEach(function(src){ SP[src] = (SP[src] || 0) + (+cfg.spend[mk][src] || 0); }); });
+  var srcs = {}; D.forEach(function(d){ srcs[d.src || '—'] = 1; }); cfg.src.forEach(function(s){ if (SP[s]) srcs[s] = 1; });
+  var cr = Object.keys(srcs).map(function(s){ var L = D.filter(function(d){ return (d.src || '—') === s; }), W = L.filter(function(d){ return stOf(d).k === 'won'; }), sp = SP[s] || 0, sum = W.reduce(function(a, d){ return a + (+d.sum || 0); }, 0);
+    return [s, String(L.length), String(W.length), sp ? rub(sp) : '—', sp && L.length ? rub(Math.round(sp / L.length)) : '—', sp && W.length ? rub(Math.round(sp / W.length)) : '—', rub(sum), sp ? (sum ? Math.round(sum / sp * 10) / 10 + '×' : '0') : '—']; }).sort(function(a, b){ return +b[1] - +a[1]; });
+  var spf = h('div', { class:'spend' }); var sm = { m:mm }; function spd(){ spf.innerHTML = ''; var row = cfg.spend[sm.m] = cfg.spend[sm.m] || {};
+    spf.appendChild(h('div', { class:'row' }, [h('b', { text:'Расходы на рекламу за месяц' }), (function(){ var i = h('input', { type:'month', value:sm.m }); i.onchange = function(){ sm.m = i.value || mm; spd(); }; return i; })()]));
+    spf.appendChild(h('div', { class:'grid4' }, cfg.src.map(function(s){ var o = { v:row[s] || '' }; return field(s, inp(o, 'v', 'number', function(){ row[s] = +o.v || 0; save(); }, { placeholder:'0', inputmode:'numeric' })); })));
+    spf.appendChild(h('small', { class:'muted', text:'Сколько потратили на каждый канал за месяц: Директ, Авито, листовки… После ввода обновите страницу — таблица выше пересчитается.' })); }
+  spd();
+  w.appendChild(card('Каналы: стоимость заявки и договора', [table(['Канал', 'Заявок', 'Договоров', 'Расход', 'Цена заявки', 'Цена договора', 'Сумма договоров', 'Окупаемость'], cr, [1, 2, 3, 4, 5, 6, 7]), spf]));
+}; })(V.stats);
+
 /* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
 var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];
 function custStep(c){ var D = S.deals.filter(function(d){ return d.cid === c.id; }), O = S.objs.filter(function(o){ return o.cid === c.id; }), k = -1;
