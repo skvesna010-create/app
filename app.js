@@ -6572,21 +6572,26 @@ renderNav = (function(f){ return function(){ f.apply(this, arguments); var bar =
 
 /* --- установить как приложение: Android — кнопка, iPhone — подсказка --- */
 var INST = { ev:null };
-window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); INST.ev = e; try { if (['home', 'myobjs'].indexOf(curView()) > -1) instBanner(); } catch(x){} });
-window.addEventListener('appinstalled', function(){ INST.ev = null; var b = $('.instb'); if (b) b.remove(); toast('Приложение установлено — ищите значок «Домилия» на экране'); });
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); INST.ev = e; try { if (!$('.instm')) renderNav(); if (['home', 'myobjs'].indexOf(curView()) > -1) instBanner(); } catch(x){} });
+window.addEventListener('appinstalled', function(){ INST.ev = null; try { localStorage.setItem('dmInstalled', '1'); } catch(e){} var mm = $('.instm'); if (mm) mm.remove(); var b = $('.instb'); if (b) b.remove(); toast('Приложение установлено — ищите значок «Домилия» на экране'); });
 function curView(){ return (typeof view !== 'undefined' && view) || 'home'; }
-function isApp(){ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function isApp(){ var st = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true; if (st) try { localStorage.setItem('dmInstalled', '1'); } catch(e){} return st; }
+function instKnown(){ try { return localStorage.getItem('dmInstalled') === '1'; } catch(e){ return false; } }
+/* Android: браузер сам скажет, установлено ли приложение */
+if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function(L){ if (L && L.length){ try { localStorage.setItem('dmInstalled', '1'); } catch(e){} var b = $('.instb'); if (b) b.remove(); var m = $('.instm'); if (m) m.remove(); } }).catch(function(){});
+/* показывать предложение, только когда установка реально возможна: Android — браузер прислал событие, iPhone — не открыто с экрана */
+function instCan(){ return !isApp() && !instKnown() && (!!INST.ev || isIOS()); }
 function isIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
 function instDo(){ if (INST.ev){ INST.ev.prompt(); INST.ev.userChoice.then(function(){ INST.ev = null; var b = $('.instb'); if (b) b.remove(); }); return; }
   dlg('Установить как приложение', isIOS() ? [h('ol', { class:'gd' }, [h('li', { text:'Откройте эту страницу в Safari (не в другом браузере).' }), h('li', { text:'Нажмите кнопку «Поделиться» — квадрат со стрелкой вверх внизу экрана.' }), h('li', { text:'Прокрутите и выберите «На экран Домой» → «Добавить».' }), h('li', { text:'Откройте «Домилия» со значка на экране — так работают уведомления, камера и вход без пароля.' })])]
     : [h('ol', { class:'gd' }, [h('li', { text:'Откройте страницу в Chrome или Яндекс Браузере.' }), h('li', { text:'Нажмите меню браузера — три точки справа вверху.' }), h('li', { text:'Выберите «Установить приложение» или «Добавить на главный экран».' }), h('li', { text:'Откройте «Домилия» со значка на экране.' })])]); }
-function instBanner(w){ if (isApp() || window.innerWidth > 900 || $('.instb') || localStorage.getItem('dmInstHide') === today()) return; w = w || $('#view') || $('main');
+function instBanner(w){ if (!instCan() || window.innerWidth > 900 || $('.instb') || localStorage.getItem('dmInstHide') === today()) return; w = w || $('#view') || $('main');
   var b = h('div', { class:'hint g instb' }, [h('b', { text:'Установите Домилию на телефон' }), h('div', { class:'muted', text:'Значок на экране, уведомления, камера для отчётов — как обычное приложение.' }), h('div', { class:'row' }, [btn('', 'Установить приложение', '', instDo), btn('', 'Позже', 'lt', function(){ localStorage.setItem('dmInstHide', today()); b.remove(); })])]);
   var tgt = w && (w.querySelector('.tdc') || w.firstChild); if (tgt && tgt.parentNode) tgt.parentNode.insertBefore(b, tgt); else if (w) w.appendChild(b); }
 V.home = (function(f){ return function(w){ f.apply(this, arguments); instBanner(w); }; })(V.home);
 V.myobjs = (function(f){ return function(w, id){ f.apply(this, arguments); instBanner(w); }; })(V.myobjs);
 /* пункт в меню профиля */
-renderNav = (function(f){ return function(){ f.apply(this, arguments); if (isApp()) return; var m = $('#navf .umenu'); if (m && !$('.instm', m)) m.insertBefore(h('button', { class:'ni sm instm', onclick:instDo }, [ic('home'), h('span', { text:'Установить приложение' })]), m.firstChild); }; })(renderNav);
+renderNav = (function(f){ return function(){ f.apply(this, arguments); if (!instCan()) return; var m = $('#navf .umenu'); if (m && !$('.instm', m)) m.insertBefore(h('button', { class:'ni sm instm', onclick:instDo }, [ic('home'), h('span', { text:'Установить приложение' })]), m.firstChild); }; })(renderNav);
 
 /* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
 var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];
