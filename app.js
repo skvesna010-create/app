@@ -6814,6 +6814,54 @@ V.deal = (function(f){ return function(w, id){ var d = byId(S.deals, id); if (!d
   var redraw = function(){ var y = window.scrollY; go('deal', id); window.scrollTo(0, y); };
   R.appendChild(tlCard(d, redraw)); w.appendChild(h('div', { class:'dlay' }, [L, R])); }; })(V.deal);
 
+/* ================= CRM, этап 3: гибкая воронка — перетаскивание пальцем, вид карточек, сохранённые фильтры, дубли ================= */
+
+/* ---------- перетаскивание карточек пальцем (телефон, планшет) ---------- */
+function kbTouch(board){ if (!board || board.__touch) return; board.__touch = 1; var drag = null, timer = 0, sx = 0, sy = 0, scrollT = 0;
+  function colAt(x, y){ var el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.kc') : null; }
+  function end(){ clearTimeout(timer); clearInterval(scrollT); if (!drag) return; var g = drag; drag = null; g.ghost.remove(); g.card.classList.remove('dragging'); $$('.kc.ov', board).forEach(function(c){ c.classList.remove('ov'); });
+    var col = g.over, d = byId(S.deals, g.id); if (col && d && col.getAttribute('data-st') && col.getAttribute('data-st') !== d.stage) askStage(d, col.getAttribute('data-st'), function(){ go('crm'); }); }
+  board.addEventListener('touchstart', function(e){ var k = e.target.closest && e.target.closest('.kd'); if (!k || e.touches.length !== 1) return; var t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+    timer = setTimeout(function(){ var r = k.getBoundingClientRect(), gh = k.cloneNode(true); gh.className = 'kd kdghost'; gh.style.width = r.width + 'px'; gh.style.left = (sx - r.width / 2) + 'px'; gh.style.top = (sy - 30) + 'px'; document.body.appendChild(gh);
+      k.classList.add('dragging'); drag = { card:k, ghost:gh, id:k.getAttribute('data-id'), over:null }; if (navigator.vibrate) navigator.vibrate(25);
+      scrollT = setInterval(function(){ if (!drag) return; var x = drag.x || sx; if (x < 40) board.scrollLeft -= 14; else if (x > innerWidth - 40) board.scrollLeft += 14; }, 30); }, 350); }, { passive:true });
+  board.addEventListener('touchmove', function(e){ var t = e.touches[0]; if (!drag){ if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) clearTimeout(timer); return; }
+    e.preventDefault(); drag.x = t.clientX; drag.ghost.style.left = (t.clientX - drag.ghost.offsetWidth / 2) + 'px'; drag.ghost.style.top = (t.clientY - 30) + 'px';
+    var c = colAt(t.clientX, t.clientY); if (c !== drag.over){ if (drag.over) drag.over.classList.remove('ov'); drag.over = c; if (c) c.classList.add('ov'); } }, { passive:false });
+  board.addEventListener('touchend', end); board.addEventListener('touchcancel', end);
+  board.addEventListener('contextmenu', function(e){ if (e.target.closest && e.target.closest('.kd')) e.preventDefault(); }); }
+
+/* ---------- что показывать на карточках ---------- */
+var KDF = [['contact', 'Телефон и что делаем'], ['tags', 'Теги'], ['sum', 'Сумма'], ['days', 'Дней на этапе'], ['src', 'Источник'], ['act', 'Кнопки звонок / написать'], ['next', 'Следующий шаг'], ['mgr', 'Ответственный']];
+function kdApply(root){ var hd = uiGet().kdHide || {}; KDF.forEach(function(f){ root.classList.toggle('kdh-' + f[0], !!hd[f[0]]); }); }
+function kdDlg(){ var hd = Object.assign({}, uiGet().kdHide || {});
+  var box = dlg('Что показывать на карточках', [h('p', { class:'muted', text:'Настройка вашего вида — у каждого сотрудника своя.' }), h('div', { class:'col' }, KDF.map(function(f){ var c = h('input', { type:'checkbox' }); c.checked = !hd[f[0]]; c.onchange = function(){ if (c.checked) delete hd[f[0]]; else hd[f[0]] = 1; }; return h('label', { class:'chk' }, [c, f[1]]); })),
+    h('div', { class:'row' }, [h('span', { class:'sp' }), btn('check', 'Готово', '', function(){ uiSet('kdHide', hd); box.remove(); go('crm'); })])]); }
+
+/* ---------- сохранённые фильтры (виды) ---------- */
+function crmViews(){ var m = me(), V0 = [['Мои', { mgr:m.id || '' }], ['Без следующего шага', { only:'nonext' }], ['Просроченные дела', { only:'late' }], ['За 7 дней', { per:'7' }], ['Не целевые', { only:'junk' }]];
+  return V0.filter(function(v){ return v[0] !== 'Мои' || m.id; }).map(function(v){ return { n:v[0], F:v[1], sys:1 }; }).concat((uiGet().crmViews || []).map(function(v){ return { n:v.n, F:v.F }; })); }
+function sameF(a, b){ var k = ['q', 'mgr', 'src', 'tag', 'per', 'only']; return k.every(function(x){ return (a[x] || '') === (b[x] || ''); }); }
+function viewsBar(w){ var F = Object.assign({ q:'', mgr:'', src:'', tag:'', per:'', only:'' }, uiGet().crmF || {}), any = ['q', 'mgr', 'src', 'tag', 'per', 'only'].some(function(k){ return F[k]; });
+  var bar = h('div', { class:'cviews' }, [h('button', { type:'button', class:'cv' + (any ? '' : ' on'), text:'Все', onclick:function(){ uiSet('crmF', {}); go('crm'); } })]);
+  crmViews().forEach(function(v, i){ var on = any && sameF(F, v.F); bar.appendChild(h('span', { class:'cvw' }, [h('button', { type:'button', class:'cv' + (on ? ' on' : ''), text:v.n, onclick:function(){ uiSet('crmF', Object.assign({ q:'', mgr:'', src:'', tag:'', per:'', only:'' }, v.F)); go('crm'); } }),
+    v.sys ? null : h('button', { type:'button', class:'cvx', title:'Удалить вид', text:'×', onclick:function(){ var L = uiGet().crmViews || []; L.splice(L.findIndex(function(x){ return x.n === v.n; }), 1); uiSet('crmViews', L); go('crm'); } })])); });
+  if (any && !crmViews().some(function(v){ return sameF(F, v.F); })) bar.appendChild(h('button', { type:'button', class:'cv add', text:'+ Сохранить этот фильтр', onclick:function(){ var n = prompt('Название вида, например «Горячие из Директа»'); if (!n) return; var L = uiGet().crmViews || []; L.push({ n:n.trim(), F:F }); uiSet('crmViews', L); go('crm'); } }));
+  bar.appendChild(h('span', { class:'sp' })); bar.appendChild(btn('', 'Вид карточек', 'lt xs', kdDlg)); bar.appendChild(btn('users', 'Дубли', 'lt xs', dupDlg));
+  var cb = $('.crmbar', w); if (cb) cb.after(bar); else w.appendChild(bar); }
+
+/* ---------- дубли: один и тот же телефон у разных клиентов ---------- */
+function dupGroups(){ var G = {}; S.clients.forEach(function(c){ var p = digits(c.phone); if (p.length < 10) return; (G[p] = G[p] || []).push(c); }); return Object.keys(G).filter(function(k){ return G[k].length > 1; }).map(function(k){ return G[k]; }); }
+function dupDlg(){ var L = dupGroups(); var box = dlg('Дубли клиентов', [h('p', { class:'muted', text:L.length ? 'Клиенты с одинаковым телефоном. «Объединить» перенесёт все заявки, объекты и переписку на одного клиента — ничего не потеряется.' : 'Дублей нет — у всех клиентов разные телефоны.' })].concat(L.map(function(g){
+  var main = g.slice().sort(function(a, b){ return S.objs.filter(function(o){ return o.cid === b.id; }).length - S.objs.filter(function(o){ return o.cid === a.id; }).length || (a.at || '') < (b.at || '') ? -1 : 1; })[0];
+  return h('div', { class:'dupg' }, [h('b', { text:main.phone }), h('div', { class:'clist' }, g.map(function(c){ var nd = S.deals.filter(function(d){ return d.cid === c.id; }).length, no = S.objs.filter(function(o){ return o.cid === c.id; }).length; return h('div', { class:'cli' }, [h('span', { text:(c.name || 'Без имени') + (c === main ? ' — останется' : '') }), h('small', { class:'muted', text:nd + ' заявок · ' + no + ' объектов' })]); })),
+    btn('check', 'Объединить в «' + (main.name || 'клиента') + '»', 'lt xs', function(){ if (!confirm('Объединить ' + g.length + ' карточки в одну?')) return; g.forEach(function(x){ if (x === main) return; S.deals.forEach(function(d){ if (d.cid === x.id){ d.cid = main.id; logD(d, 'Клиент объединён с дублем'); } }); S.objs.forEach(function(o){ if (o.cid === x.id) o.cid = main.id; });
+      ['addr', 'email', 'note', 'pass', 'reg', 'max', 'tg'].forEach(function(k){ if (!main[k] && x[k]) main[k] = x[k]; }); if ((!main.name || /заявка|клиент/i.test(main.name)) && x.name && !/заявка|клиент/i.test(x.name)) main.name = x.name; S.clients.splice(S.clients.indexOf(x), 1); }); save(); box.remove(); toast('Объединено'); dupDlg(); })]); }))); }
+
+/* ---------- подключаем к воронке ---------- */
+V.crm = (function(f){ return function(w, a){ f.apply(this, arguments); viewsBar(w); var b = $('.kb', w); if (b){ kdApply(b); kbTouch(b); }
+  var n = dupGroups().length, db = $$('.cviews .btn', w).filter(function(x){ return /Дубли/.test(x.textContent); })[0]; if (db && n) db.appendChild(h('span', { class:'bdg', text:String(n) })); }; })(V.crm);
+
 /* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
 var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];
 function custStep(c){ var D = S.deals.filter(function(d){ return d.cid === c.id; }), O = S.objs.filter(function(o){ return o.cid === c.id; }), k = -1;
