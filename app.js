@@ -6494,7 +6494,7 @@ OTF.log = (function(f){ return function(w, o){ f(w, o); var lead = typeof teamAd
 function gbTxt(b){ return b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' ГБ' : Math.round(b / 1048576) + ' МБ'; }
 function diskCard(){ var box = card('Архив фото и видео — Яндекс Диск', [h('small', { class:'muted', text:'Загружаю…' })]);
   SRV.req('GET', '/disk/api/state').then(function(s){ var K = [];
-    K.push(h('p', { class:'muted', text:'Раз в неделю, в ночь на воскресенье, исходные фото и видео из отчётов переносятся с сервера на ваш Яндекс Диск — в папки «' + s.root + ' / объект / неделя». В программе остаются миниатюры и все записи: отчёты, KPI, проверка места съёмки работают как раньше. Открыть и скачать файл из программы можно и после переноса — он откроется с Диска.' }));
+    K.push(h('p', { class:'muted', text:'На каждый объект в работе на Диске заводится папка «' + s.root + ' / №, ЖК, адрес — заказчик» с разделами: 1 Документы, 2 Переписка с заказчиком, 3 Оплаты и чеки, 4 Отчёты, 5 Фото, 6 Видео. Папка появляется, как только объект утверждён, переведён в работу или создан прорабом. Документы, переписка, оплаты и отчёты обновляются каждый час; фото и видео переносятся каждую ночь и удаляются с сервера. В программе остаются миниатюры и все записи — отчёты и KPI считаются как раньше, файл открывается и скачивается прямо с Диска.' }));
     K.push(h('div', { class:'grid4 kpim' }, [kpi(gbTxt(s.local || 0), 'на сервере сейчас, файлов: ' + (s.localN || 0)), kpi(String(s.moved || 0), 'файлов перенесено на Диск'), s.disk ? kpi(gbTxt(s.disk.total - s.disk.used), 'свободно на Диске из ' + gbTxt(s.disk.total)) : kpi(s.connected ? '—' : 'нет', s.connected ? (s.diskErr || 'Диск не ответил') : 'Диск не подключён', s.connected ? 'y' : ''), kpi(s.lastRun ? fdate(String(s.lastRun).slice(0, 10)) : '—', s.lastStatus || 'переносов ещё не было')]));
     if (!s.connected){
       if (!s.app) K.push(h('div', { class:'hint y', text:'Архив подключается через то же приложение Яндекса, что и Директ. Сначала подключите приложение в программе «Директ» (ClientID и Client secret), потом вернитесь сюда.' }));
@@ -6510,6 +6510,19 @@ function diskCard(){ var box = card('Архив фото и видео — Ян�
     box.innerHTML = ''; box.appendChild(h('h3', { text:'Архив фото и видео — Яндекс Диск' })); K.forEach(function(k){ box.appendChild(k); }); }, function(e){ box.innerHTML = ''; box.appendChild(h('h3', { text:'Архив фото и видео — Яндекс Диск' })); box.appendChild(h('small', { class:'muted', text:e.message })); });
   return box; }
 V.data = (function(f){ return function(w){ f.apply(this, arguments); var m = me(); if (!SRV.on() || !(m.role === 'owner' || m.role === 'admin')) return; var c = diskCard(), first = w.querySelector('.card'); if (first) first.before(c); else w.appendChild(c); }; })(V.data);
+
+/* --- каждый сформированный документ по объекту (договор, смета, акт, допсоглашение…) копируется в папку объекта на Диске --- */
+function objLive(o){ return o && (['Черновик', 'Отправлена', 'Отказ'].indexOf(o.status) < 0 || o.approved || o.quick || o.contractAt); }
+function archDoc(o, t, html){ if (!o || !SRV.on() || !objLive(o)) return; var d = today(), k = o.id + '|' + t + '|' + d, hsh = 0; for (var i = 0; i < k.length; i++) hsh = (hsh * 31 + k.charCodeAt(i)) >>> 0;
+  var id = 'dc' + hsh.toString(36) + o.id.replace(/[^A-Za-z0-9]/g, '').slice(-8), n = (d + ' ' + t).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 140) + '.html';
+  fetch(SRV.url() + '/media/' + id + '?name=html&oid=' + encodeURIComponent(o.id) + '&fold=' + encodeURIComponent('1 Документы') + '&n=' + encodeURIComponent(n), { method:'PUT', headers:{ Authorization:'Bearer ' + SRV.get().token, 'Content-Type':'text/html' }, body:html }).catch(function(){}); }
+function archWrap(f, getO, getT){ return function(){ var a = arguments, o = getO(a); if (docSink || !o) return f.apply(this, a); var orig = URL.createObjectURL;
+  URL.createObjectURL = function(b){ try { if (b && /html/.test(b.type || '') && b.text) b.text().then(function(t){ archDoc(o, getT(a, t), t); }); } catch(e){} return orig.apply(URL, arguments); };
+  try { return f.apply(this, a); } finally { URL.createObjectURL = orig; } }; }
+var ARCHO = null;
+makeDoc = (function(f){ return function(kind, o){ ARCHO = o; return f.apply(this, arguments); }; })(makeDoc);
+docOpen = archWrap(docOpen, function(){ return ARCHO; }, function(a){ return a[0]; });
+pdfClient = archWrap(pdfClient, function(a){ return a[0]; }, function(a){ return 'Смета №' + a[0].num; });
 
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
