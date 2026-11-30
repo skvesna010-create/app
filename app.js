@@ -6570,6 +6570,24 @@ renderNav = (function(f){ return function(){ f.apply(this, arguments); var bar =
   var menu = bar.lastChild; bar.innerHTML = ''; [['home', 'home', 'Главная'], ['myobjs', 'build', 'Мой день'], ['feed', 'chat', 'Сообщения'], ['objs', 'folder', 'Объекты']].filter(function(it){ return navOk(it); }).forEach(function(it){ bar.appendChild(mk(it[0], it[1], it[2])); });
   if (menu) bar.appendChild(menu); navBadges(); }; })(renderNav);
 
+/* --- установить как приложение: Android — кнопка, iPhone — подсказка --- */
+var INST = { ev:null };
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); INST.ev = e; try { if (['home', 'myobjs'].indexOf(curView()) > -1) instBanner(); } catch(x){} });
+window.addEventListener('appinstalled', function(){ INST.ev = null; var b = $('.instb'); if (b) b.remove(); toast('Приложение установлено — ищите значок «Домилия» на экране'); });
+function curView(){ return (typeof view !== 'undefined' && view) || 'home'; }
+function isApp(){ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function isIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function instDo(){ if (INST.ev){ INST.ev.prompt(); INST.ev.userChoice.then(function(){ INST.ev = null; var b = $('.instb'); if (b) b.remove(); }); return; }
+  dlg('Установить как приложение', isIOS() ? [h('ol', { class:'gd' }, [h('li', { text:'Откройте эту страницу в Safari (не в другом браузере).' }), h('li', { text:'Нажмите кнопку «Поделиться» — квадрат со стрелкой вверх внизу экрана.' }), h('li', { text:'Прокрутите и выберите «На экран Домой» → «Добавить».' }), h('li', { text:'Откройте «Домилия» со значка на экране — так работают уведомления, камера и вход без пароля.' })])]
+    : [h('ol', { class:'gd' }, [h('li', { text:'Откройте страницу в Chrome или Яндекс Браузере.' }), h('li', { text:'Нажмите меню браузера — три точки справа вверху.' }), h('li', { text:'Выберите «Установить приложение» или «Добавить на главный экран».' }), h('li', { text:'Откройте «Домилия» со значка на экране.' })])]); }
+function instBanner(w){ if (isApp() || window.innerWidth > 900 || $('.instb') || localStorage.getItem('dmInstHide') === today()) return; w = w || $('#view') || $('main');
+  var b = h('div', { class:'hint g instb' }, [h('b', { text:'Установите Домилию на телефон' }), h('div', { class:'muted', text:'Значок на экране, уведомления, камера для отчётов — как обычное приложение.' }), h('div', { class:'row' }, [btn('', 'Установить приложение', '', instDo), btn('', 'Позже', 'lt', function(){ localStorage.setItem('dmInstHide', today()); b.remove(); })])]);
+  var tgt = w && (w.querySelector('.tdc') || w.firstChild); if (tgt && tgt.parentNode) tgt.parentNode.insertBefore(b, tgt); else if (w) w.appendChild(b); }
+V.home = (function(f){ return function(w){ f.apply(this, arguments); instBanner(w); }; })(V.home);
+V.myobjs = (function(f){ return function(w, id){ f.apply(this, arguments); instBanner(w); }; })(V.myobjs);
+/* пункт в меню профиля */
+renderNav = (function(f){ return function(){ f.apply(this, arguments); if (isApp()) return; var m = $('#navf .umenu'); if (m && !$('.instm', m)) m.insertBefore(h('button', { class:'ni sm instm', onclick:instDo }, [ic('home'), h('span', { text:'Установить приложение' })]), m.firstChild); }; })(renderNav);
+
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
 function mobTables(root){

@@ -1,8 +1,8 @@
 {
   "name": "Домилия Про",
   "short_name": "Домилия",
-  "description": "Лента команды, объекты, сметы и задачи компании Домилия",
-  "start_url": "/app.html#feed",
+  "description": "Объекты, отчёты, заказчики и команда компании Домилия",
+  "start_url": "/app.html#myobjs",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F4F5F4",
