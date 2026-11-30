@@ -866,3 +866,11 @@ select.orgadd{height:32px;font-size:13px}
 @media (max-width:860px){.orgd{grid-template-columns:1fr}.regc{overflow-x:auto}.regt{min-width:720px}}
 .fpush{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#ECF6F1;border:1px solid #BFE3D2;border-radius:10px;padding:10px 14px}.fpush>.ic{width:22px;height:22px;color:var(--g);flex:none}.fpush b{display:block;font-size:14px}.fpush small{color:#4A5450;font-size:12.5px}.fpush>div{flex:1;min-width:200px}
 .rate td.ok{color:#13744A;font-weight:600}.rate td.bad{color:#B03A2E;font-weight:600}.rate td small{font-size:11.5px}
+/* Команда: люди карточками по отделам */
+.tmhint{margin:4px 0 12px;max-width:760px}.tmdep{margin:18px 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tmgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.tmcard{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;cursor:pointer}.tmcard:hover{border-color:var(--g)}
+.tmcard .tmi{display:flex;flex-direction:column;gap:2px;min-width:0}.tmcard .tmi b{font-size:14px}.tmcard .tmi small{font-size:12.5px}
+.tmst{display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap;font-size:12px}
+.tmcard.vac{border-style:dashed;background:transparent}.tmcard.vac .ava{background:var(--bg);color:var(--muted)}.tmcard.ro{cursor:default}
+.tmadv{margin:6px 0}.tmadv summary{cursor:pointer;color:var(--muted);font-size:13px}

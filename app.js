@@ -6106,6 +6106,101 @@ V.org = (function(f){ return function(w, tab){ if (tab !== 'rate'){ f(w, tab); v
     FEED().unshift({ id:uid(), t:'report', at:new Date().toISOString(), by:fMe(), to:[], oid:'', title:'Рейтинг продаж за ' + days + ' дней', text:txt, media:[], urg:0, cm:[], seen:{} }); save(); toast('Отправлено в ленту'); go('feed'); }));
 }; })(V.org);
 
+/* ================= КОМАНДА — один раздел вместо трёх ================= */
+/* Было: «Сотрудники», «Структура и регламент», «Доступы и роли» — три места про одно и то же.
+   Стало: «Команда» с вкладками Люди · Структура · Регламент · Чек-листы · Рейтинг продаж · Права (для владельца).
+   Добавление сотрудника — один диалог: имя, телефон, должность → руководитель, отдел и доступ ставятся сами. */
+var POSROLE = { 'Д':'admin', 'АС':'accountant', 'МПП':'manager', 'РОП':'manager', 'ОФ':'manager', 'ПМ':'manager', 'РПО':'admin', 'ДИ':'designer', 'ПБ':'prorab', 'РОС':'prorab', 'ПРОС':'prorab', 'М':'manager', 'ГД':'manager', 'ВО':'manager', 'СММ':'manager', 'К':'manager' };
+var TEAMTABS = [['people', 'Люди'], ['struct', 'Структура'], ['reg', 'Регламент'], ['chk', 'Чек-листы'], ['rate', 'Рейтинг продаж'], ['roles', 'Права']];
+function teamAdmin(){ var m = me(); return m.solo || m.role === 'owner' || m.role === 'admin'; }
+function roleName(r){ var x = AROLES.filter(function(a){ return a[0] === r; })[0]; return x ? x[1] : ''; }
+/* что увидит человек с этой ролью — простыми словами */
+function roleSees(r){ if (r === 'owner') return 'всё'; var p = perm(r), out = [];
+  PERMS.forEach(function(x){ var v = p[x[0]]; if (!v || v === 'none') return; out.push(x[1].toLowerCase() + (v === 'own' ? ' (только свои)' : '')); });
+  return out.join(', ') || 'только свои задачи и ленту'; }
+
+var vCrewOld = V.crew;
+V.crew = function(w, a){ var tab = a || 'people';
+  if (['people', 'struct', 'reg', 'chk', 'rate', 'roles', 'list', 'org'].indexOf(tab) < 0) return vCrewOld(w, a);
+  if (tab === 'list') tab = 'people'; if (tab === 'org') tab = 'struct';
+  title('Команда');
+  var T = TEAMTABS.filter(function(t){ return t[0] !== 'roles' || teamAdmin(); }).filter(function(t){ return t[0] !== 'rate' || can('stats') || teamAdmin(); });
+  w.appendChild(h('div', { class:'tabs tmtabs' }, T.map(function(t){ return h('button', { class:t[0] === tab ? 'on' : '', text:t[1], onclick:function(){ go('crew', t[0]); } }); })));
+  if (tab === 'people') return teamPeople(w);
+  var sub = h('div'); w.appendChild(sub);
+  if (tab === 'roles'){ V.access(sub); title('Команда'); return; }
+  V.org(sub, { struct:'str', reg:'reg', chk:'chk', rate:'rate' }[tab]);
+  $$('.tabs', sub).forEach(function(x){ x.remove(); }); title('Команда');
+};
+
+/* вкладка «Люди»: карточки по отделам, свободные должности видны сразу */
+function teamPeople(w){ var adm = teamAdmin() || can('crew'); orgPos();
+  if (adm) $('#barR').appendChild(btn('plus', 'Добавить сотрудника', '', function(){ teamAddDlg(); }));
+  w.appendChild(h('p', { class:'muted tmhint', text:'Все сотрудники компании. Нажмите на человека — вся информация о нём в одной карточке: должность, руководитель, вход в программу, зарплата. Свободные должности показаны пунктиром — нажмите, чтобы назначить человека.' }));
+  var q = h('input', { type:'search', placeholder:'Поиск по имени, телефону, должности' }), box = h('div'); w.appendChild(q); w.appendChild(box);
+  q.oninput = draw; draw();
+  function draw(){ box.innerHTML = ''; var f = q.value.trim().toLowerCase(), act = S.crew.filter(function(c){ return !c.to && (!f || [c.name, c.phone, c.posName, c.role].join(' ').toLowerCase().indexOf(f) > -1); });
+    var groups = {}, order = [];
+    orgPos().forEach(function(p){ if (!groups[p.dept]){ groups[p.dept] = { ppl:[], vac:[] }; order.push(p.dept); } if (!holders(p.code).length && !f) groups[p.dept].vac.push(p); });
+    act.forEach(function(c){ var p = c.pos && posBy(c.pos), d = p ? p.dept : 'Без должности в структуре'; if (!groups[d]){ groups[d] = { ppl:[], vac:[] }; order.push(d); } groups[d].ppl.push(c); });
+    var any = false;
+    order.forEach(function(d){ var g = groups[d]; if (!g.ppl.length && !g.vac.length) return; any = true;
+      box.appendChild(h('h4', { class:'tmdep', text:d + (g.ppl.length ? ' · ' + g.ppl.length : '') }));
+      var grid = h('div', { class:'tmgrid' }); box.appendChild(grid);
+      g.ppl.forEach(function(c){ var p = c.pos && posBy(c.pos), b = bossOf(c);
+        grid.appendChild(h('div', { class:'tmcard', onclick:function(){ go('person', c.id); } }, [avatar(c), h('div', { class:'tmi' }, [
+          h('b', { text:c.name }), h('small', { text:p ? p.name : (c.role || 'должность не указана') }),
+          b ? h('small', { class:'muted', text:'руководитель: ' + b.name }) : null,
+          h('div', { class:'tmst' }, [c.acc && c.acc.role ? h('span', { class:'pill g', text:'входит в программу' }) : h('span', { class:'pill', text:'без входа' }), c.phone ? h('span', { class:'muted', text:c.phone }) : null])])]));
+      });
+      g.vac.forEach(function(p){ grid.appendChild(h('div', { class:'tmcard vac' + (adm ? '' : ' ro'), onclick:function(){ if (adm) teamAddDlg(p.code); } }, [h('div', { class:'ava', text:'+' }), h('div', { class:'tmi' }, [h('b', { text:p.name }), h('small', { class:'muted', text:adm ? 'свободно — нажмите, чтобы добавить человека' : 'свободно' })])])); });
+    });
+    if (!any) box.appendChild(empty(f ? 'Никого не нашлось.' : 'Добавьте первого сотрудника — кнопка «Добавить сотрудника» вверху.'));
+  }
+}
+
+/* добавить сотрудника: один шаг. Доступ подбирается по должности, приглашение — ссылкой */
+function teamAddDlg(posCode){ orgPos();
+  var c = { id:uid(), name:'', phone:'', pos:posCode || '', role:'', note:'', from:today() }, f = { give:true, role:POSROLE[posCode] || 'master' };
+  var posS = h('select', {}, [h('option', { value:'', text:'— выберите должность —' })].concat(orgPos().map(function(p){ var o = h('option', { value:p.code, text:p.name + (holders(p.code).length ? '' : ' (свободно)') }); if (p.code === c.pos) o.selected = true; return o; })).concat([h('option', { value:'__other', text:'Другая (мастер, подсобник…)' })]));
+  var other = h('select', {}, ROLES.map(function(r){ return h('option', { value:r, text:r }); })), otherF = field('Кто именно', other); otherF.style.display = 'none';
+  var give = h('input', { type:'checkbox' }); give.checked = true;
+  var roleS = h('select', {}, AROLES.filter(function(r){ return r[0] !== 'owner' && (me().role === 'owner' || me().solo || r[0] !== 'admin'); }).map(function(r){ return h('option', { value:r[0], text:r[1] }); }));
+  var sees = h('div', { class:'hint b' }), adv = h('details', { class:'tmadv' }, [h('summary', { text:'Изменить права' }), field('Права как у', roleS, 'обычно не нужно — права подобраны по должности')]);
+  function upd(){ var v = posS.value; otherF.style.display = v === '__other' ? '' : 'none';
+    if (v && v !== '__other') f.role = POSROLE[v] || 'master'; else if (v === '__other') f.role = 'master';
+    roleS.value = f.role; sees.innerHTML = give.checked ? '<b>Будет видеть:</b> ' + roleSees(f.role) + '.' : 'Сотрудник будет в списке и сметах, но в программу входить не сможет. Вход можно дать позже в его карточке.';
+    var p = posBy(v), b = p && posBoss(v); boss.textContent = p ? 'Отдел: ' + p.dept + '. Руководитель: ' + (b ? fName(b) : 'директор') + ' — проставится сам.' : ''; }
+  var boss = h('small', { class:'muted' });
+  posS.onchange = upd; give.onchange = function(){ adv.style.display = give.checked ? '' : 'none'; upd(); }; roleS.onchange = function(){ f.role = roleS.value; upd(); };
+  var nm = inp(c, 'name', 'text', null, { placeholder:'Иванов Иван' }), ph = inp(c, 'phone', 'tel', null, { placeholder:'+7 …' });
+  var box = dlg('Новый сотрудник', [h('div', { class:'grid2' }, [field('Имя и фамилия', nm), field('Телефон', ph)]), field('Должность', posS), otherF, boss,
+    h('label', { class:'chk' }, [give, h('span', { text:' Дать вход в программу (придёт ссылка-приглашение)' })]), sees, adv,
+    h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Отмена', 'lt', function(){ box.remove(); }), btn('check', 'Добавить', '', ok)])]);
+  upd(); setTimeout(function(){ nm.focus(); }, 50);
+  function ok(){ if (!c.name.trim()) return toast('Впишите имя');
+    var v = posS.value; if (!v) return toast('Выберите должность');
+    if (v === '__other'){ c.pos = ''; c.role = other.value; } else { c.pos = v; c.role = (posBy(v) || {}).name || ''; }
+    S.crew.push(c); if (give.checked) c.acc = { role:f.role }; try { orgApply(); } catch(e){} save(); logA('Добавлен сотрудник: ' + c.name);
+    if (give.checked && typeof SRV !== 'undefined' && SRV.on()) SRV.req('POST', '/invites', { crew_id:c.id, name:c.name, role:f.role }).then(function(j){ var k = ''; try { var sk = JSON.parse(localStorage.getItem('dprokey') || 'null'); if (sk) k = '&k=' + encodeURIComponent(sk.k); } catch(e){}
+        var u = location.origin + location.pathname.replace(/[^\/]*$/, '') + '#join:' + j.token + k + (SRV.url() !== API_DEF ? '&s=' + encodeURIComponent(SRV.url()) : ''), txt = 'Здравствуйте, ' + c.name.split(' ')[0] + '! Вас добавили в рабочее приложение ' + (S.co.name || 'компании') + '. Откройте ссылку с телефона, придумайте логин и пароль — и вы внутри: ' + u;
+        box.innerHTML = ''; box.appendChild(h('div', { class:'dlg-b card' }, [h('h3', { text:c.name + ' добавлен' }), h('div', { class:'hint g', text:'Последний шаг — отправьте ему это сообщение. По ссылке он сам придумает логин и пароль и сразу попадёт в программу. Ссылка действует 7 дней.' }), h('textarea', { rows:'4', readonly:true, text:txt }),
+          h('div', { class:'row' }, [btn('', 'Скопировать', '', function(){ try { navigator.clipboard.writeText(txt); } catch(e){} toast('Скопировано — вставьте в MAX или SMS'); }), c.phone ? h('a', { class:'btn lt', href:'sms:' + c.phone.replace(/[^\d+]/g, '') + '?body=' + encodeURIComponent(txt), text:'Отправить SMS' }) : null, h('span', { class:'sp' }), btn('', 'Готово', 'lt', function(){ box.remove(); go('crew', 'people'); })])])); })
+      .catch(function(e){ toast('Сотрудник добавлен, но ссылка не создалась: ' + e.message + '. Создайте её в карточке.'); box.remove(); go('person', c.id); });
+    else { box.remove(); go('crew', 'people'); } }
+}
+
+/* старые адреса ведут в новый раздел */
+var goTeam0 = go;
+go = function(v, a){ if (v === 'org') return goTeam0('crew', { str:'struct', reg:'reg', chk:'chk', rate:'rate' }[a] || 'struct'); if (v === 'access') return goTeam0('crew', 'roles'); return goTeam0.apply(this, arguments); };
+var accessVPerm = VPERM.access; VPERM.access = null;
+/* меню: в группе «Команда» один пункт */
+/* меню: «Команда» — сразу в верхнем блоке, без отдельной группы */
+(function(){ var rest = [];
+  NAV2.forEach(function(g){ if (g[0] === 'team'){ rest = g[2].filter(function(it){ return ['crew', 'access', 'org'].indexOf(it[0]) < 0; }); g[2] = rest; } });
+  for (var i = NAV2.length - 1; i >= 0; i--) if (NAV2[i][0] === 'team' && !NAV2[i][2].length) NAV2.splice(i, 1);
+  var top = NAV2[0][2], at = top.map(function(it){ return it[0]; }).indexOf('feed'); top.splice(at > -1 ? at + 1 : top.length, 0, ['crew', 'team', 'Команда']); })();
+
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
 function mobTables(root){
