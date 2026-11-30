@@ -912,3 +912,12 @@ details.gdh{border:1px solid var(--line);border-radius:6px;padding:8px 12px;back
 .dlg.mv{flex-direction:column;gap:10px}.dlg.mv img,.dlg.mv video{max-width:96vw;max-height:80vh}.mvbar{display:flex;gap:8px;align-items:center;background:#fff;border-radius:8px;padding:8px 12px;width:min(96vw,720px)}.mvbar small{color:var(--muted)}
 h2.zsec{font-size:15px;margin:22px 0 10px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-weight:600}
 .msgsw{margin-bottom:12px}.msgsw .n{color:var(--red);font-weight:700}
+/* карточка заказчика */
+.chead h2{margin:0;font-size:20px}.chead .row{align-items:center;gap:12px}
+.cpath{display:flex;gap:4px;margin-top:14px;flex-wrap:wrap}.cps{flex:1;min-width:80px;display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:6px;background:#F4F5F4;font-size:12.5px;color:var(--muted)}
+.cps i{font-style:normal;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700}
+.cps.done{background:var(--gl);color:var(--g2)}.cps.done i{border-color:var(--g);color:var(--g)}.cps.cur{background:var(--ink);color:#fff;font-weight:600}.cps.cur i{border-color:#fff}
+.cpath.lost .cps.cur{background:var(--red)}
+.cact{margin:12px 0;gap:8px}.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.cobj{display:flex;flex-direction:column;gap:8px;margin:0}.cobj .row{gap:6px;flex-wrap:wrap}
+.clist{display:flex;flex-direction:column}.cli{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}.cli:last-child{border-bottom:0}.cli:hover{background:#FAFBFA}
+.cli > div:not(.grow):not(.ava){flex-basis:100%;font-size:13px}.crow{flex-wrap:nowrap}

@@ -6588,6 +6588,71 @@ V.myobjs = (function(f){ return function(w, id){ f.apply(this, arguments); instB
 /* пункт в меню профиля */
 renderNav = (function(f){ return function(){ f.apply(this, arguments); if (isApp()) return; var m = $('#navf .umenu'); if (m && !$('.instm', m)) m.insertBefore(h('button', { class:'ni sm instm', onclick:instDo }, [ic('home'), h('span', { text:'Установить приложение' })]), m.firstChild); }; })(renderNav);
 
+/* ================= КАРТОЧКА ЗАКАЗЧИКА: заявки, объекты, деньги, документы, переписка, отчёты — в одном месте ================= */
+var CPATH = [['lead', 'Заявка'], ['meas', 'Замер'], ['smeta', 'Смета'], ['dog', 'Договор'], ['work', 'В работе'], ['done', 'Сдан']];
+function custStep(c){ var D = S.deals.filter(function(d){ return d.cid === c.id; }), O = S.objs.filter(function(o){ return o.cid === c.id; }), k = -1;
+  if (O.some(function(o){ return o.status === 'Сдан'; })) k = 5; else if (O.some(function(o){ return o.status === 'В работе'; })) k = 4;
+  else if (O.some(function(o){ return o.status === 'Утверждена' || o.contractAt; }) || D.some(function(d){ return d.stage === 'Договор'; })) k = 3;
+  else if (O.some(function(o){ return o.status === 'Отправлена'; }) || D.some(function(d){ return ['Смета отправлена', 'Согласование', 'Подписание договора'].indexOf(d.stage) > -1; })) k = 2;
+  else if (D.some(function(d){ return ['Замер назначен', 'Замер проведён', 'Дизайн-проект'].indexOf(d.stage) > -1; })) k = 1; else if (D.length || O.length) k = 0;
+  var lost = D.length && D.every(function(d){ return d.stage === 'Отказ'; }) && !O.some(function(o){ return ['В работе', 'Сдан', 'Утверждена'].indexOf(o.status) > -1; });
+  return { k:k, lost:lost, D:D, O:O }; }
+function custLast(c){ var t = c.at || ''; S.deals.forEach(function(d){ if (d.cid === c.id && (d.at || '') > t) t = d.at; }); S.objs.forEach(function(o){ if (o.cid !== c.id) return; (o.msgs || []).forEach(function(m){ if ((m.a || '') > t) t = m.a; }); }); return t; }
+function tel(p){ return String(p || '').replace(/[^\d+]/g, ''); }
+
+V.client = function(w, id){ var c = byId(S.clients, id); if (!c){ go('clients'); return; } var st = custStep(c), D = st.D, O = st.O, cost = can('cost');
+  title(c.name || 'Заказчик'); $('#barR').appendChild(btn('', '← Все заказчики', 'lt', function(){ go('clients'); }));
+  /* шапка: кто, как связаться, где он в пути */
+  var path = h('div', { class:'cpath' + (st.lost ? ' lost' : '') }, CPATH.map(function(p, i){ return h('div', { class:'cps' + (i < st.k ? ' done' : i === st.k ? ' cur' : '') }, [h('i', { text:i < st.k ? '✓' : String(i + 1) }), h('span', { text:p[1] })]); }));
+  w.appendChild(h('div', { class:'card chead' }, [h('div', { class:'row' }, [avatar({ name:c.name || '?' }), h('div', { class:'grow' }, [h('h2', { text:c.name || 'Без имени' }), h('small', { class:'muted', text:[c.phone, c.addr].filter(Boolean).join(' · ') + (st.lost ? ' · отказ' : '') })]),
+      c.phone ? h('a', { class:'btn', href:'tel:' + tel(c.phone) }, [ic('phone'), h('span', { text:'Позвонить' })]) : null]), path]));
+  /* быстрые действия */
+  w.appendChild(h('div', { class:'row cact' }, [btn('plus', 'Новая заявка', 'lt', function(){ var d = { id:uid(), cid:c.id, at:new Date().toISOString(), stage:'Новая', src:'Вручную', name:c.name, phone:c.phone }; S.deals.unshift(d); save(); go('deal', d.id); }),
+    btn('plus', 'Новый объект / смета', 'lt', function(){ newObj({ cid:c.id }); })]));
+  /* деньги по всем объектам */
+  if (O.length){ var T = { tot:0, inc:0, debt:0 }; O.forEach(function(o){ if (o.status === 'Отказ') return; var C = objCalc(o); T.tot += C.total; T.inc += C.inc; if (['В работе', 'Сдан', 'Утверждена'].indexOf(o.status) > -1) T.debt += Math.max(0, C.debt); });
+    w.appendChild(h('div', { class:'grid4 kpim' }, [kpi(rub(T.tot), 'сумма смет'), kpi(rub(T.inc), 'оплачено', 'g'), kpi(rub(T.debt), 'осталось оплатить', T.debt ? 'y' : ''), kpi(String(O.length), O.length === 1 ? 'объект' : 'объектов')])); }
+  /* объекты */
+  var oc = h('div', { class:'cgrid' }); O.forEach(function(o){ var C = objCalc(o), un = typeof unread === 'function' ? unread(o) : 0, sig = (o.cdocs || []).filter(function(d){ return d.sign && !d.cl; }).length;
+    var lastRep = FEED().filter(function(x){ return x.oid === o.id && x.t === 'report'; })[0];
+    oc.appendChild(h('div', { class:'card cobj' }, [h('div', { class:'cabh', onclick:function(){ go('obj', o.id); } }, [h('b', { text:'№' + o.num + ' ' + (o.addr || o.name) }), h('small', { class:'muted', text:[o.status, o.prorab ? 'прораб ' + crewName(o.prorab) : '', o.manager ? 'менеджер ' + crewName(o.manager) : ''].filter(Boolean).join(' · ') })]),
+      h('div', { class:'cabm' }, [h('span', { class:'pill', text:rub(C.total) }), C.inc ? h('span', { class:'pill g', text:'оплачено ' + rub(C.inc) }) : null, un ? h('span', { class:'pill r', text:un + ' новых сообщ.' }) : null, sig ? h('span', { class:'pill y', text:sig + ' ждёт подписи' }) : null]),
+      lastRep ? h('small', { class:'muted', text:'Последний отчёт: ' + fdate(lastRep.at) + ' — ' + String(lastRep.text || '').slice(0, 90) }) : null,
+      h('div', { class:'row' }, [['smeta', 'Смета'], ['log', 'Отчёты и фото'], ['money', 'Оплаты'], ['docs', 'Документы'], ['client', 'Переписка']].map(function(t){ return btn('', t[1], 'lt xs', function(){ go('obj', o.id + '|' + t[0]); }); }))])); });
+  w.appendChild(card('Объекты и сметы', [O.length ? oc : empty('Объектов пока нет. Нажмите «Новый объект / смета», когда будете считать.')]));
+  /* заявки */
+  if (D.length) w.appendChild(card('Заявки', [h('div', { class:'clist' }, D.map(function(d){ return h('div', { class:'cli', onclick:function(){ go('deal', d.id); } }, [h('b', { text:fdate(String(d.at || '').slice(0, 10)) + ' · ' + (d.src || 'заявка') }), h('span', { class:'pill ' + (d.stage === 'Договор' ? 'g' : d.stage === 'Отказ' ? 'r' : ''), text:d.stage || 'Новая' }), h('small', { class:'muted', text:[d.mgr ? crewName(d.mgr) : '', d.kw ? 'фраза: ' + d.kw : '', d.what || ''].filter(Boolean).join(' · ') })]); }))]));
+  /* документы по всем объектам */
+  var DOC = []; O.forEach(function(o){ (o.cdocs || []).forEach(function(d){ DOC.push([o, d]); }); });
+  if (DOC.length) w.appendChild(card('Документы в кабинете заказчика', [h('div', { class:'clist' }, DOC.map(function(x){ var d = x[1]; return h('div', { class:'cli', onclick:function(){ go('obj', x[0].id + '|client'); } }, [h('b', { text:d.t }), h('span', { class:'pill ' + (d.cl ? 'g' : d.sign ? 'y' : ''), text:d.cl ? 'подписан ' + fdate(String(d.cl.at).slice(0, 10)) : d.sign ? 'ждёт подписи' : 'передан' }), h('small', { class:'muted', text:'№' + x[0].num + ' · ' + fdate(String(d.at).slice(0, 10)) })]); }))]));
+  /* последняя переписка */
+  var M = []; O.forEach(function(o){ (o.msgs || []).forEach(function(m){ if (m.f !== 'sys') M.push([o, m]); }); }); M.sort(function(a, b){ return (b[1].a || '') < (a[1].a || '') ? -1 : 1; });
+  if (M.length) w.appendChild(card('Переписка — последние сообщения', [h('div', { class:'clist' }, M.slice(0, 5).map(function(x){ var m = x[1]; return h('div', { class:'cli', onclick:function(){ go('obj', x[0].id + '|client'); } }, [h('b', { text:m.f === 'c' ? (c.name || 'Заказчик') : (m.w || 'Мы') }), h('small', { class:'muted', text:fdate(String(m.a).slice(0, 10)) + ' · №' + x[0].num }), h('div', { text:(m.x || (m.i ? 'фото' : '')).slice(0, 160) })]); })), h('small', { class:'muted', text:'Ответить — в объекте, вкладка «Кабинет и переписка», или в «Сообщениях» → «Заказчики».' })]));
+  /* данные заказчика — внизу, свёрнуто */
+  var det = h('details', { class:'card' }, [h('summary', {}, [h('b', { text:'Данные заказчика: телефон, паспорт, адрес, заметки' })]), clientFields(c), h('div', { class:'grid2' }, [field('Почта', inp(c, 'email', 'email')), field('Адрес объекта', inp(c, 'addr'))]), field('Заметки', area(c, 'note')),
+    h('div', { class:'row' }, [h('span', { class:'sp' }), btn('trash', 'Удалить заказчика', 'red lt', function(){ if (O.length || D.length) return toast('Сначала удалите его заявки и объекты'); if (confirm('Удалить?')){ S.clients.splice(S.clients.indexOf(c), 1); save(); go('clients'); } })])]);
+  if (!c.phone && !c.name) det.open = true; w.appendChild(det); };
+
+/* список заказчиков: где каждый в пути, последняя активность, поиск */
+V.clients = function(w){ title('Все заказчики'); $('#barR').appendChild(btn('plus', 'Заказчик', '', function(){ var c = newClient(); save(); go('client', c.id); }));
+  var f = { q:'', st:'' }, q = h('input', { type:'search', placeholder:'Имя, телефон или адрес…' }), box = h('div');
+  var flt = h('div', { class:'tabs' }); function fdraw(){ flt.innerHTML = ''; [['', 'Все'], ['act', 'В процессе'], ['work', 'В работе'], ['done', 'Сданы'], ['lost', 'Отказ']].forEach(function(t){ flt.appendChild(h('button', { class:f.st === t[0] ? 'on' : '', text:t[1], onclick:function(){ f.st = t[0]; fdraw(); draw(); } })); }); }
+  function draw(){ box.innerHTML = ''; var s = q.value.toLowerCase().trim();
+    var L = S.clients.map(function(c){ return { c:c, st:custStep(c), t:custLast(c) }; }).filter(function(r){ var c = r.c; if (s && (c.name + ' ' + c.phone + ' ' + (c.addr || '')).toLowerCase().indexOf(s) < 0) return false;
+      if (f.st === 'lost') return r.st.lost; if (f.st === 'work') return r.st.k === 4; if (f.st === 'done') return r.st.k === 5; if (f.st === 'act') return !r.st.lost && r.st.k < 4; return true; }).sort(function(a, b){ return a.t < b.t ? 1 : -1; });
+    if (!L.length){ box.appendChild(empty(s || f.st ? 'Никого не нашлось.' : 'Заказчиков пока нет — они появляются из заявок.')); return; }
+    L.forEach(function(r){ var c = r.c, un = r.st.O.reduce(function(a, o){ return a + (typeof unread === 'function' ? unread(o) : 0); }, 0);
+      box.appendChild(h('div', { class:'cli crow', onclick:function(){ go('client', c.id); } }, [avatar({ name:c.name || '?' }), h('div', { class:'grow' }, [h('b', { text:c.name || 'Без имени' }), h('small', { class:'muted', text:[c.phone, c.addr].filter(Boolean).join(' · ') })]),
+        un ? h('span', { class:'pill r', text:un + ' сообщ.' }) : null, h('span', { class:'pill ' + (r.st.lost ? 'r' : r.st.k >= 4 ? 'g' : r.st.k >= 2 ? 'y' : ''), text:r.st.lost ? 'Отказ' : r.st.k > -1 ? CPATH[r.st.k][1] : '—' }), h('small', { class:'muted', text:r.t ? fdate(String(r.t).slice(0, 10)) : '' })])); }); }
+  q.oninput = draw; fdraw(); w.appendChild(card(null, [q, flt, box])); draw(); };
+
+/* из заявки и объекта — сразу в карточку заказчика */
+V.deal = (function(f){ return function(w, id){ f.apply(this, arguments); var d = byId(S.deals, id), c = d && d.cid && byId(S.clients, d.cid); if (c) $('#barR').prepend(btn('users', 'Карточка заказчика', 'lt', function(){ go('client', c.id); })); }; })(V.deal);
+V.obj = (function(f){ return function(w, a){ f.apply(this, arguments); var o = byId(S.objs, String(a || '').split('|')[0]), c = o && o.cid && byId(S.clients, o.cid); if (c) $('#barR').prepend(btn('users', c.name ? c.name : 'Заказчик', 'lt', function(){ go('client', c.id); })); }; })(V.obj);
+
+/* меню: «Продажи» → «Заказчики» */
+(function(){ var g = NAV2.filter(function(x){ return x[0] === 'sales'; })[0]; if (!g) return; g[1] = 'Заказчики'; g[2].forEach(function(it){ if (it[0] === 'crm') it[2] = 'Воронка заявок'; if (it[0] === 'clients') it[2] = 'Все заказчики'; }); })();
+
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
 function mobTables(root){
