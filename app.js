@@ -6625,7 +6625,7 @@ if (!ICO.bell) ICO.bell = '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="
 if (!ICO.belloff) ICO.belloff = '<path d="M6 16V11a6 6 0 0 1 9-5.2M18 11v5l2 2H4l2-2"/><path d="M10 20a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/>';
 pushBar = function(){ return null; };
 PUSH.has = null; PUSH.err = '';
-function pushIsOn(){ return PUSH.ok && typeof Notification !== 'undefined' && Notification.permission === 'granted' && localStorage.getItem('dproPush') !== '0'; }
+function pushIsOn(){ return PUSH.ok && typeof Notification !== 'undefined' && localStorage.getItem('dproPush') !== '0' && (Notification.permission === 'granted' || (PUSH.has && localStorage.getItem('dproPush') === '1')); }
 /* настоящее состояние: есть ли подписка у браузера; если разрешение дано, а подписки нет — оформляем сами (кроме случая «выключил вручную») */
 function pushSync(){ if (!PUSH.ok || !SRV.on() || !navigator.serviceWorker) return; navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){
   if (s){ PUSH.has = true; return SRV.req('POST', '/push/sub', { sub:s.toJSON() }).catch(function(){}); }
@@ -6646,8 +6646,8 @@ function bellPanel(){ var old = $('.bellp'); if (old){ old.remove(); return; } v
   if (PUSH.err && !on) p.appendChild(h('div', { class:'hint y bellerr', text:'Не включилось: ' + PUSH.err }));
   var ua = navigator.userAgent, via = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /YaBrowser/.test(ua) ? 'Яндекс Браузер' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : 'браузер', apk = /android-app:\/\/ru\.domilia/.test(document.referrer || '') || sessionStorage.getItem('dmApk') === '1';
   if (apk) try { sessionStorage.setItem('dmApk', '1'); } catch(x){}
-  if (/Android/.test(ua)) p.appendChild(h('small', { class:'muted bellhint', text:'Работает через ' + via + (apk ? ' (приложение)' : '') + ' · разрешение: ' + (typeof Notification !== 'undefined' ? ({ granted:'дано', denied:'запрещено', 'default':'не спрашивали' })[Notification.permission] || Notification.permission : 'нет') + (via !== 'Chrome' ? '. Уведомления придут от имени «' + via + '» — включите их у этого браузера в настройках Android.' : '') }));
-  if (on && SRV.on()) p.appendChild(h('div', { class:'belltest' }, [h('button', { class:'btn lt xs', type:'button', text:'Прислать проверочное уведомление', onclick:function(e){ var b = e.currentTarget; b.disabled = true; b.textContent = 'Отправляю…';
+  if (/Android/.test(ua)) p.appendChild(h('small', { class:'muted bellhint', text:'Работает через ' + via + (apk ? ' (приложение)' : '') + ' · разрешение: ' + (typeof Notification !== 'undefined' ? ({ granted:'дано', denied:'запрещено', 'default':'не спрашивали' })[Notification.permission] || Notification.permission : 'нет') + (via !== 'Chrome' ? '. Уведомления придут от имени «' + via + '» — включите их у этого браузера в настройках Android. Если на телефоне есть Chrome — удалите Домилию и поставьте новую версию из «Скачать на телефон»: она откроется через Chrome.' : '') }));
+  if (PUSH.ok && SRV.on() && !ios) p.appendChild(h('div', { class:'belltest' }, [h('button', { class:'btn lt xs', type:'button', text:'Прислать проверочное уведомление', onclick:function(e){ var b = e.currentTarget; b.disabled = true; b.textContent = 'Отправляю…';
     Promise.resolve().then(function(){ try { return pushSync(); } catch (x) {} }).catch(function(){}).then(function(){ var s = SRV.get(); return fetch(SRV.url() + '/push/test', { method:'POST', headers:{ Authorization:'Bearer ' + s.token } }); }).then(function(r){ return r.json(); }).then(function(j){
       b.textContent = j.sent ? 'Отправлено на устройств: ' + j.sent + ' — через несколько секунд должно прийти' : 'Не отправлено: сервер не видит этот телефон. Выключите и включите уведомления переключателем выше';
     }).catch(function(x){ b.textContent = 'Ошибка: ' + x.message; }); } })]));
