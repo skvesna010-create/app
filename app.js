@@ -7163,7 +7163,7 @@ function avChat(pane, id, back, compact){ pane.innerHTML = ''; pane.appendChild(
     pane.innerHTML = '';
     if (!compact) pane.appendChild(h('div', { class:'avph' }, [back ? h('button', { class:'btn lt xs avbk', type:'button', text:'← Чаты', onclick:back }) : null,
       h('div', { class:'avpt' }, [h('b', { text:c.buyer || 'Покупатель' }), h('small', { class:'muted' }, [c.url ? h('a', { href:c.url, target:'_blank', rel:'noopener', text:c.item || 'объявление' }) : (c.item || '')])]),
-      d ? btn('', 'Заявка', 'lt xs', function(){ go('deal', d.id); }) : null]));
+      d ? btn('', 'Заявка', 'lt xs', function(){ go('deal', d.id); }) : /^hr:/.test(c.deal || '') ? h('a', { class:'btn lt xs', href:'https://kadry.domilia.ru/admin', target:'_blank', rel:'noopener', text:'Кандидат в Кадрах' }) : null]));
     var log = h('div', { class:'avm' + (compact ? ' sm' : '') });
     (j.msgs || []).forEach(function(m){ log.appendChild(h('div', { class:'avb ' + (m.dir === 'out' ? 'o' : 'i') }, [h('div', { text:m.text }), h('small', { text:avWhen(m.at) + (m.by && m.dir === 'out' ? ' · ' + (crewName(m.by) || m.by) : '') })])); });
     if (!(j.msgs || []).length) log.appendChild(h('div', { class:'muted', text:'Сообщений пока нет' }));
