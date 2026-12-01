@@ -1132,3 +1132,10 @@ html.dark .tcava,html.dark .tcimg,html.dark .tcvid{filter:invert(1) hue-rotate(1
   .tcg .tcp{display:none}.tcg.open .tcl{display:none}.tcg.open .tcp{display:flex}.tcbk{display:inline-flex}.tcl{border-right:0}
   .tcb{max-width:86%}
 }
+@media (max-width:760px){
+  body.tcfull{overflow:hidden;overscroll-behavior:none}
+  body.tcfull .tcg.open{position:fixed;left:0;right:0;top:var(--tctop,0);height:var(--tcvh,100dvh);margin:0;z-index:70;border:0;border-radius:0;min-height:0}
+  body.tcfull #mbar{display:none}
+  body.tcfull .tch{padding-top:calc(8px + env(safe-area-inset-top,0))}
+  .tcm{overscroll-behavior:contain}
+}

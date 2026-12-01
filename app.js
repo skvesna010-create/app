@@ -7310,7 +7310,7 @@ function tcOpen(id){ var P = $('.tcp'), G = $('.tcg'); if (!P) return; clearInte
   TC.room = r || { id:'all', kind:'all', title:'Вся команда', members:[] }; TC.msgs = []; TC.replies = {}; TC.reads = {};
   $$('.tci').forEach(function(x){ x.classList.toggle('on', x.dataset.id === id); if (x.dataset.id === id) x.classList.remove('un'); }); G.classList.add('open');
   var R = TC.room; P.innerHTML = '';
-  var head = h('div', { class:'tch' }, [h('button', { class:'tcib tcbk', type:'button', title:'К чатам', onclick:function(){ G.classList.remove('open'); clearInterval(TC.timer); tcList(); } }, [ic('back')]), tcRoomAva(R), h('div', { class:'tcht' }, [h('b', { text:tcTitle(R) }), h('small', { text:tcSub(R) })]),
+  var head = h('div', { class:'tch' }, [h('button', { class:'tcib tcbk', type:'button', title:'К чатам', onclick:function(){ G.classList.remove('open'); clearInterval(TC.timer); tcFull(false); tcList(); } }, [ic('back')]), tcRoomAva(R), h('div', { class:'tcht' }, [h('b', { text:tcTitle(R) }), h('small', { text:tcSub(R) })]),
     h('button', { class:'tcib', type:'button', title:'Ещё', onclick:function(e){ tcRoomMenu(e.currentTarget, R); } }, [ic('dots')])]);
   var log = h('div', { class:'tcm' }), comp = tcComposer();
   P.appendChild(head); P.appendChild(log); P.appendChild(comp);
@@ -7366,7 +7366,7 @@ function tcRoomMenu(a, R){ var r = TC.rooms.filter(function(x){ return x.id === 
   tcPop(a, [R.kind !== 'dm' ? ['Участники', function(){ tcMembers(R, canEd); }] : null, canEd && R.kind === 'group' ? ['Изменить группу', function(){ tcGroupDlg(R); }] : null,
     R.kind === 'obj' && R.oid && byId(S.objs, R.oid) ? ['Открыть объект', function(){ go('obj', R.oid); }] : null,
     [r.muted ? 'Включить уведомления' : 'Без звука', function(){ tcApi('/tc/rooms/' + encodeURIComponent(R.id) + '/mute', { muted:!r.muted }).then(function(){ r.muted = !r.muted; toast(r.muted ? 'Уведомления из этого чата выключены' : 'Уведомления включены'); tcList(); }); }],
-    R.kind === 'group' || R.kind === 'obj' ? ['Выйти из чата', function(){ if (!confirm('Выйти из «' + tcTitle(R) + '»?')) return; tcApi('/tc/rooms/' + encodeURIComponent(R.id) + '/leave', {}).then(function(){ TC.room = null; $('.tcg').classList.remove('open'); clearInterval(TC.timer); tcList(); }).catch(function(e){ toast(e.message); }); }, 1] : null]); }
+    R.kind === 'group' || R.kind === 'obj' ? ['Выйти из чата', function(){ if (!confirm('Выйти из «' + tcTitle(R) + '»?')) return; tcApi('/tc/rooms/' + encodeURIComponent(R.id) + '/leave', {}).then(function(){ TC.room = null; $('.tcg').classList.remove('open'); clearInterval(TC.timer); tcFull(false); tcList(); }).catch(function(e){ toast(e.message); }); }, 1] : null]); }
 function tcMembers(R, canEd){ var L = R.kind === 'all' ? TC.people : TC.people.filter(function(p){ return (R.members || []).indexOf(p.id) > -1; }), d;
   d = tcDlg('Участники · ' + L.length, [h('div', { class:'tcpick' }, L.map(function(p){ return h('div', { class:'tcpk', onclick:function(){ if (p.id === TC.me) return; d.remove(); tcDm(p.id); } }, [tcAva(p.name, String(p.id)), h('span', {}, [h('b', { text:(p.name || p.login) + (p.id === TC.me ? ' (вы)' : '') }), h('small', { text:TC_ROLE[p.role] || '' })])]); })),
     canEd ? btn('users', 'Изменить состав', 'lt', function(){ d.remove(); if (R.kind === 'group') tcGroupDlg(R); else { var pk = tcPick(R.members), d2 = tcDlg('Участники чата объекта', [pk, btn('', 'Сохранить', '', function(){ tcApi('/tc/rooms/' + encodeURIComponent(R.id), { members:pk.val() }, 'PUT').then(function(){ d2.remove(); tcList().then(function(){ tcOpen(R.id); }); }).catch(function(e){ toast(e.message); }); })]); } }) : null]); }
@@ -7420,6 +7420,18 @@ function tcRec(wrap){ if (!navigator.mediaDevices || !window.MediaRecorder) retu
 V.obj = (function(f){ return function(w, a){ f.apply(this, arguments); var o = byId(S.objs, String(a || '').split('|')[0]); if (!o || !tcOk()) return; var bar = $('#barR'); if (!bar || $('.tcobj', bar)) return;
   bar.insertBefore(h('button', { class:'btn lt tcobj', type:'button', onclick:function(){ tcPeople().then(function(){ var crew = [o.prorab, o.manager, o.designer].filter(Boolean), mem = TC.people.filter(function(p){ return crew.indexOf(p.crew_id) > -1; }).map(function(p){ return p.id; });
     return tcApi('/tc/rooms', { kind:'obj', oid:o.id, title:'№' + o.num + ' ' + (o.addr || o.name || ''), members:mem }); }).then(function(j){ location.hash = 'tchat:' + j.id; MSGTAB = 'tc'; go('feed', j.id); }).catch(function(e){ toast(e.message); }); } }, [ic('chat'), h('span', { text:'Чат объекта' })]), bar.firstChild); }; })(V.obj);
+
+/* ---------- телефон: открытый чат — на весь экран и по высоте видимой области (клавиатура не сдвигает экран) ---------- */
+function tcVV(){ var vv = window.visualViewport, r = document.documentElement.style, full = document.body.classList.contains('tcfull');
+  if (full && !$('.tcg.open')){ document.body.classList.remove('tcfull'); full = false; }
+  var hh = vv ? vv.height : innerHeight, top = vv ? vv.offsetTop : 0, l = $('.tcm'), stick = l && l.scrollHeight - l.scrollTop - l.clientHeight < 80;
+  r.setProperty('--tcvh', Math.round(hh) + 'px'); r.setProperty('--tctop', Math.round(top) + 'px');
+  if (full){ if (document.scrollingElement && document.scrollingElement.scrollTop) document.scrollingElement.scrollTop = 0; if (l && (stick || TC.kbd)) requestAnimationFrame(function(){ l.scrollTop = l.scrollHeight; }); } }
+function tcFull(on){ document.body.classList.toggle('tcfull', !!on && innerWidth <= 760); tcVV(); }
+if (window.visualViewport){ visualViewport.addEventListener('resize', tcVV); visualViewport.addEventListener('scroll', tcVV); } addEventListener('resize', tcVV);
+document.addEventListener('focusin', function(e){ if (e.target && e.target.classList && e.target.classList.contains('tcin')){ TC.kbd = 1; setTimeout(function(){ TC.kbd = 0; }, 900); setTimeout(tcVV, 50); setTimeout(tcVV, 350); } });
+tcOpen = (function(f){ return function(){ var r = f.apply(this, arguments); if ($('.tcg.open')) tcFull(true); return r; }; })(tcOpen);
+go = (function(g){ return function(){ document.body.classList.remove('tcfull'); return g.apply(this, arguments); }; })(go);
 
 /* ================= запуск ================= */
 renderNav();
