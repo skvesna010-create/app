@@ -7126,6 +7126,62 @@ V.crmset = (function(f){ return function(w, tab){ f.apply(this, arguments); if (
   w.appendChild(card('Чек-лист замера', [h('small', { class:'muted', text:'По одному пункту в строке. Строка с # в начале — заголовок группы. Прораб или менеджер отмечает пункты на замере; пока всё не отмечено, замер не завершить.' }), t,
     h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Вернуть стандартный', 'lt', function(){ delete c.zchk; save(); go('crmset', 'lists'); })])])); }; })(V.crmset);
 
+/* ================= АВИТО: чаты покупателей в «Сообщения → Авито» и в заявке =================
+   Сервер каждые 2 минуты забирает чаты Авито; новый покупатель — заявка «Авито» в CRM (d.avChat).
+   Отвечаем отсюда — ответ уходит в чат Авито. Телефон и сторонние мессенджеры в чате Авито не просим, пока клиент сам не дал номер. */
+var AV = { on:null, chats:[], unread:0, t:0 };
+function avApi(path, body){ var s = SRV.get(); if (!SRV.on()) return Promise.reject(new Error('Нет связи с сервером'));
+  return fetch(SRV.url() + path, { method:body ? 'POST' : 'GET', headers:Object.assign({ Authorization:'Bearer ' + s.token }, body ? { 'Content-Type':'application/json' } : {}), body:body ? JSON.stringify(body) : undefined })
+    .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || j.message || 'Ошибка ' + r.status); return j; }); }); }
+function avOk(){ return SRV.on() && can('crm'); }
+function avLoad(force){ if (!avOk()) return Promise.resolve(AV); if (!force && Date.now() - AV.t < 20000) return Promise.resolve(AV);
+  return avApi('/avito/chats').then(function(j){ AV.on = !!j.connected; AV.chats = j.chats || []; AV.unread = AV.chats.reduce(function(a, c){ return a + (c.unread || 0); }, 0); AV.t = Date.now(); return AV; }).catch(function(){ return AV; }); }
+function avWhen(ms){ var d = new Date(ms), t = d.toTimeString().slice(0, 5), day = d.toISOString().slice(0, 10); return day === today() ? t : fdate(day) + ' ' + t; }
+
+/* вкладка «Авито» рядом с «Команда» и «Заказчики» */
+msgSwitch = (function(f){ return function(w, cur){ f(w, cur); if (!avOk() || AV.on === false) return; var sw = $('.msgsw', w); if (!sw) return;
+  sw.appendChild(h('button', { class:cur === 'av' ? 'on' : '', onclick:function(){ MSGTAB = 'av'; go('feed'); } }, ['Авито', AV.unread ? h('span', { class:'n', text:' ' + AV.unread }) : null]));
+  if (AV.on === null) avLoad().then(function(){ var b = $$('.msgsw button', w).filter(function(x){ return /Авито/.test(x.textContent); })[0]; if (b && AV.on === false && cur !== 'av') b.remove(); else if (b && AV.unread) b.appendChild(h('span', { class:'n', text:' ' + AV.unread })); }); }; })(msgSwitch);
+V.feed = (function(f){ return function(w, a){ if (MSGTAB === 'av' && avOk()){ title('Сообщения'); var box = h('div', { class:'avbox' }); w.appendChild(box); avList(box, a); msgSwitch(w, 'av'); return; } return f.apply(this, arguments); }; })(V.feed);
+
+function avList(box, open){ box.innerHTML = ''; box.appendChild(h('div', { class:'muted', text:'Загрузка…' }));
+  avLoad(true).then(function(){ box.innerHTML = '';
+    if (!AV.on){ box.appendChild(card(null, [h('p', { text:'Авито не подключено. Руководитель подключает его в «Директ Домилия» → Авито → «Робот и ставки»: Client ID и Client secret из профиля Авито (раздел API).' })])); return; }
+    if (!AV.chats.length){ box.appendChild(empty('Пока нет чатов. Новые сообщения с Авито появятся здесь в течение 2 минут.')); return; }
+    var wrap = h('div', { class:'avg' }), list = h('div', { class:'avl' }), pane = h('div', { class:'avp' });
+    AV.chats.forEach(function(c){ list.appendChild(h('div', { class:'avi' + (c.unread ? ' un' : '') + (open === c.id ? ' on' : ''), 'data-id':c.id, onclick:function(){ $$('.avi', list).forEach(function(x){ x.classList.toggle('on', x.dataset.id === c.id); }); this.classList.remove('un'); wrap.classList.add('open'); avChat(pane, c.id, function(){ wrap.classList.remove('open'); }); } }, [
+      h('div', { class:'avih' }, [h('b', { text:c.buyer || 'Покупатель' }), h('small', { class:'muted', text:avWhen(c.at) })]),
+      h('small', { class:'avit', text:c.item || '' }),
+      h('div', { class:'avil' }, [h('span', { text:(c.dir === 'out' ? 'Вы: ' : '') + (c.last || '') }), c.unread ? h('i', { class:'avn', text:String(c.unread) }) : null])])); });
+    wrap.appendChild(list); wrap.appendChild(pane); box.appendChild(wrap);
+    var first = open && AV.chats.filter(function(c){ return c.id === open; })[0]; if (first){ wrap.classList.add('open'); avChat(pane, first.id, function(){ wrap.classList.remove('open'); }); }
+    else if (innerWidth > 760) avChat(pane, AV.chats[0].id); }); }
+
+/* переписка: сообщения + ответ; back — кнопка «к списку» на телефоне */
+function avChat(pane, id, back, compact){ pane.innerHTML = ''; pane.appendChild(h('div', { class:'muted', text:'Загрузка переписки…' }));
+  avApi('/avito/chats/' + encodeURIComponent(id) + '?fresh=1').then(function(j){ var c = j.chat, d = c.deal && byId(S.deals, c.deal); AV.t = 0;
+    pane.innerHTML = '';
+    if (!compact) pane.appendChild(h('div', { class:'avph' }, [back ? h('button', { class:'btn lt xs avbk', type:'button', text:'← Чаты', onclick:back }) : null,
+      h('div', { class:'avpt' }, [h('b', { text:c.buyer || 'Покупатель' }), h('small', { class:'muted' }, [c.url ? h('a', { href:c.url, target:'_blank', rel:'noopener', text:c.item || 'объявление' }) : (c.item || '')])]),
+      d ? btn('', 'Заявка', 'lt xs', function(){ go('deal', d.id); }) : null]));
+    var log = h('div', { class:'avm' + (compact ? ' sm' : '') });
+    (j.msgs || []).forEach(function(m){ log.appendChild(h('div', { class:'avb ' + (m.dir === 'out' ? 'o' : 'i') }, [h('div', { text:m.text }), h('small', { text:avWhen(m.at) + (m.by && m.dir === 'out' ? ' · ' + (crewName(m.by) || m.by) : '') })])); });
+    if (!(j.msgs || []).length) log.appendChild(h('div', { class:'muted', text:'Сообщений пока нет' }));
+    pane.appendChild(log); setTimeout(function(){ log.scrollTop = log.scrollHeight; }, 30);
+    var ta = h('textarea', { rows:'2', placeholder:'Ответ в чат Авито…' }), qk = (typeof lines3 === 'function' ? lines3('quick') : []).filter(function(x){ var t = x[1] || x[0]; return !/ссылк|кабинет|https?:|www\.|\d[\d\s()-]{9,}|whats|max|телеграм|telegram/i.test(t); }).slice(0, 6);
+    var sendB = btn('', 'Отправить', '', function(){ var t = ta.value.trim(); if (!t) return; sendB.disabled = true;
+      avApi('/avito/chats/' + encodeURIComponent(id) + '/send', { text:t }).then(function(){ ta.value = ''; if (d){ logD(d, 'Ответ в чат Авито: ' + t.slice(0, 120)); save(); } avChat(pane, id, back, compact); }).catch(function(e){ sendB.disabled = false; toast('Не отправлено: ' + e.message); }); });
+    pane.appendChild(h('div', { class:'avr' }, [qk.length ? h('div', { class:'chs' }, qk.map(function(x){ return h('button', { type:'button', class:'chip sm', text:x[0], onclick:function(){ ta.value = (x[1] || x[0]); ta.focus(); } }); })) : null, ta,
+      h('div', { class:'row' }, [h('small', { class:'muted', text:'Телефон и мессенджеры в чате Авито не просим — только запись на замер. Номер клиент даёт сам.' }), h('span', { class:'sp' }), sendB])]));
+  }).catch(function(e){ pane.innerHTML = ''; pane.appendChild(empty('Не удалось открыть чат: ' + e.message)); }); }
+
+/* в заявке с Авито — переписка прямо в карточке */
+V.deal = (function(f){ return function(w, id){ f.apply(this, arguments); var d = byId(S.deals, id); if (!d || !d.avChat || !avOk()) return;
+  var pane = h('div'), c = card('Чат Авито', [pane]); var a = $('.card', w); if (a) a.after(c); else w.appendChild(c); avChat(pane, d.avChat, null, true); }; })(V.deal);
+
+/* счётчик непрочитанных Авито — раз в минуту, пока открыто приложение */
+setInterval(function(){ if (avOk() && AV.on !== false && document.visibilityState === 'visible') avLoad(true); }, 60000);
+
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };
 function mobTables(root){
