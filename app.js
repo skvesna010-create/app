@@ -7151,7 +7151,7 @@ function avList(box, open){ box.innerHTML = ''; box.appendChild(h('div', { class
     var wrap = h('div', { class:'avg' }), list = h('div', { class:'avl' }), pane = h('div', { class:'avp' });
     AV.chats.forEach(function(c){ list.appendChild(h('div', { class:'avi' + (c.unread ? ' un' : '') + (open === c.id ? ' on' : ''), 'data-id':c.id, onclick:function(){ $$('.avi', list).forEach(function(x){ x.classList.toggle('on', x.dataset.id === c.id); }); this.classList.remove('un'); wrap.classList.add('open'); avChat(pane, c.id, function(){ wrap.classList.remove('open'); }); } }, [
       h('div', { class:'avih' }, [h('b', { text:c.buyer || 'Покупатель' }), h('small', { class:'muted', text:avWhen(c.at) })]),
-      h('small', { class:'avit', text:c.item || '' }),
+      h('small', { class:'avit', text:(c.kind === 'job' ? 'Вакансия · ' : '') + (c.item || '') }),
       h('div', { class:'avil' }, [h('span', { text:(c.dir === 'out' ? 'Вы: ' : '') + (c.last || '') }), c.unread ? h('i', { class:'avn', text:String(c.unread) }) : null])])); });
     wrap.appendChild(list); wrap.appendChild(pane); box.appendChild(wrap);
     var first = open && AV.chats.filter(function(c){ return c.id === open; })[0]; if (first){ wrap.classList.add('open'); avChat(pane, first.id, function(){ wrap.classList.remove('open'); }); }
