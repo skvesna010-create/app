@@ -1139,3 +1139,5 @@ html.dark .tcava,html.dark .tcimg,html.dark .tcvid{filter:invert(1) hue-rotate(1
   body.tcfull .tch{padding-top:calc(8px + env(safe-area-inset-top,0))}
   .tcm{overscroll-behavior:contain}
 }
+.tcavw{position:relative;flex:none;display:inline-flex}.tcon{position:absolute;right:0;bottom:1px;width:12px;height:12px;border-radius:50%;background:#22C55E;border:2px solid #fff;font-style:normal}
+.tch .tcon{width:10px;height:10px}.tchs.on{color:var(--g2)!important}.tctyp{color:var(--g2)!important;font-style:italic}
