@@ -5957,7 +5957,7 @@ function pushOn(){ if (!PUSH.ok) return Promise.reject(new Error('Этот бр�
   if (!SRV.on()) return Promise.reject(new Error('Уведомления работают при входе через сервер'));
   return Notification.requestPermission().then(function(p){ if (p !== 'granted') throw new Error('Разрешение не дано — включите уведомления для сайта в настройках браузера');
     return navigator.serviceWorker.ready; }).then(function(reg){ return SRV.req('GET', '/push/key').then(function(j){ if (!j.key) throw new Error('Сервер уведомлений ещё не настроен'); return reg.pushManager.getSubscription().then(function(s){ return s || reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:b64u8(j.key) }); }); }); })
-    .then(function(sub){ return SRV.req('POST', '/push/sub', { sub:sub.toJSON() }); }).then(function(){ localStorage.setItem('dproPush', '1'); }); }
+    .then(function(sub){ return SRV.req('POST', '/push/sub', { sub:sub.toJSON(), apk:dmIsApk() }); }).then(function(){ localStorage.setItem('dproPush', '1'); }); }
 function pushBar(){ if (!SRV.on()) return null; var on = localStorage.getItem('dproPush') === '1' && PUSH.ok && Notification.permission === 'granted'; if (on) return null;
   if (pushIOS() && !pushStandalone()) return h('div', { class:'fpush' }, [ic('bolt'), h('div', {}, [h('b', { text:'Уведомления на iPhone' }), h('small', { text:'Нажмите «Поделиться» внизу Safari → «На экран „Домой“». Откройте Домилию с иконки на экране и включите уведомления здесь.' })])]);
   if (!PUSH.ok) return null;
@@ -6628,7 +6628,7 @@ PUSH.has = null; PUSH.err = '';
 function pushIsOn(){ return PUSH.ok && typeof Notification !== 'undefined' && localStorage.getItem('dproPush') !== '0' && (Notification.permission === 'granted' || (PUSH.has && localStorage.getItem('dproPush') === '1')); }
 /* настоящее состояние: есть ли подписка у браузера; если разрешение дано, а подписки нет — оформляем сами (кроме случая «выключил вручную») */
 function pushSync(){ if (!PUSH.ok || !SRV.on() || !navigator.serviceWorker) return; navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){
-  if (s){ PUSH.has = true; return SRV.req('POST', '/push/sub', { sub:s.toJSON() }).catch(function(){}); }
+  if (s){ PUSH.has = true; return SRV.req('POST', '/push/sub', { sub:s.toJSON(), apk:dmIsApk() }).catch(function(){}); }
   PUSH.has = false; if (Notification.permission === 'granted' && localStorage.getItem('dproPush') !== '0') return pushOn().then(function(){ PUSH.has = true; }, function(e){ PUSH.err = e.message; }); }).then(function(){ try { bellDraw(); } catch(e){} }); }
 setTimeout(pushSync, 2500); document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') setTimeout(pushSync, 800); });
 function pushOff(){ PUSH.has = false; return (PUSH.ok ? navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(s){ if (!s) return; var ep = s.endpoint; return SRV.req('POST', '/push/unsub', { endpoint:ep }).catch(function(){}).then(function(){ return s.unsubscribe(); }); }).then(function(){ localStorage.setItem('dproPush', '0'); }); }
@@ -7225,6 +7225,39 @@ V.crm = function(w, a){ vCrmM(w, a);
   var b = h('button', { class:'btn lt xs ftog' + (n ? ' on' : ''), onclick:function(){ var o = !bar.classList.contains('fo'); bar.classList.toggle('fo', o); uiSet('crmFo', o ? 1 : 0); } }, [ic('gear'), 'Фильтры' + (n ? ' · ' + n : '')]);
   var q = bar.querySelector('input[type=search]'); if (q && q.nextSibling) bar.insertBefore(b, q.nextSibling); else bar.appendChild(b);
 };
+
+/* ================= ЗВУК И УВЕДОМЛЕНИЯ ВНУТРИ ПРОГРАММЫ =================
+   Пока программа открыта на экране, пуш не уходит в шторку: показываем карточку сверху со значком (что пришло) и играем сигнал.
+   Когда программа свёрнута — обычное системное уведомление телефона со звуком. */
+function dmIsApk(){ try { if (/[?&]apk=\d+/.test(location.search) || /android-app:\/\/ru\.domilia/.test(document.referrer || '')) sessionStorage.setItem('dmApk', '1'); return sessionStorage.getItem('dmApk') === '1'; } catch(e){ return false; } }
+try { var dmApkM = location.search.match(/[?&]apk=(\d+)/); if (dmApkM) localStorage.setItem('dmApkV', dmApkM[1]); dmIsApk(); } catch(e){}
+var SND = { ctx:null };
+function sndOn(){ return localStorage.getItem('dmSnd') !== '0'; }
+function sndCtx(){ if (!SND.ctx){ var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; try { SND.ctx = new A(); } catch(e){ return null; } } if (SND.ctx.state === 'suspended') SND.ctx.resume().catch(function(){}); return SND.ctx; }
+['pointerdown', 'keydown', 'touchstart'].forEach(function(ev){ document.addEventListener(ev, function(){ sndCtx(); }, { passive:true, capture:true }); });
+/* сигналы: чат — короткий двойной «дзынь», заявка и срочное — тройной погромче */
+function sndPlay(k){ if (!sndOn()) return; var c = sndCtx(); if (!c) return; var t = c.currentTime + 0.02, big = k === 'lead' || k === 'avito' || k === 'alert';
+  var notes = big ? [[988, 0], [1319, 0.14], [1760, 0.28]] : k === 'chat' ? [[1175, 0], [1568, 0.11]] : [[880, 0], [1175, 0.13]];
+  notes.forEach(function(n){ var o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = n[0]; o.connect(g); g.connect(c.destination);
+    var s = t + n[1], v = big ? 0.32 : 0.24; g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(v, s + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, s + (big ? 0.42 : 0.32)); o.start(s); o.stop(s + 0.45); });
+  try { if (navigator.vibrate) navigator.vibrate(big ? [160, 70, 160, 70, 160] : [120, 60, 120]); } catch(e){} }
+function dmGoUrl(url){ var hs = String(url || '').split('#')[1] || 'feed', i = hs.indexOf(':'), v = i > -1 ? hs.slice(0, i) : hs, a = i > -1 ? hs.slice(i + 1) : null;
+  if (v === 'tchat'){ MSGTAB = 'tc'; go('feed', a); return; } try { syncNow(); } catch(x){} go(V[v] ? v : 'feed', a); }
+function dmToast(d){ var box = $('.dmnt') || document.body.appendChild(h('div', { class:'dmnt' }));
+  var c = h('div', { class:'dmn' }, [h('img', { src:'/n/' + (d.k || 'bell') + '.png', alt:'' }), h('div', { class:'dmnb' }, [h('b', { text:d.title || 'Домилия' }), d.body ? h('span', { text:d.body }) : null]), h('button', { class:'dmnx', type:'button', title:'Закрыть', onclick:function(e){ e.stopPropagation(); hide(); } }, [ic('xx')])]);
+  function hide(){ c.classList.add('out'); setTimeout(function(){ c.remove(); }, 250); }
+  c.onclick = function(){ hide(); dmGoUrl(d.url); }; box.insertBefore(c, box.firstChild); $$('.dmn', box).slice(3).forEach(function(x){ x.remove(); }); setTimeout(hide, 7000); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function(e){ var m = e.data || {}; if (m.t !== 'push' || !m.d) return; var d = m.d;
+  var inRoom = /^tc:/.test(d.tag) && TC.room && 'tc:' + TC.room.id === d.tag && $('.tcm') && view === 'feed' && MSGTAB === 'tc';
+  sndPlay(inRoom ? 'quiet' : d.k); if (!inRoom) dmToast(d);
+  try { tcPoll(); if (inRoom) tcFetch(); } catch(x){} try { syncNow(); } catch(x){} });
+/* переключатель звука в панели колокольчика */
+bellPanel = (function(f){ return function(){ f.apply(this, arguments); var p = $('.bellp'); if (!p) return; var on = sndOn();
+  var sw = h('button', { class:'bsw' + (on ? ' on' : ''), type:'button' }, [h('i')]);
+  sw.onclick = function(e){ e.stopPropagation(); var v = !sndOn(); localStorage.setItem('dmSnd', v ? '1' : '0'); sw.classList.toggle('on', v); if (v) sndPlay('chat'); };
+  var row = h('div', { class:'bellh bellsnd' }, [h('div', { class:'grow' }, [h('b', { text:'Звук в программе' }), h('small', { class:'muted', text:'Сигнал и карточка сверху, когда Домилия открыта на экране' })]), sw]);
+  var t = $('.belltest', p); if (t) p.insertBefore(row, t); else { var h0 = $('.bellh', p); if (h0 && h0.nextSibling) p.insertBefore(row, h0.nextSibling); else p.appendChild(row); } }; })(bellPanel);
+window.dmNotify = function(d){ sndPlay(d.k); dmToast(d); };
 
 /* ================= ЧАТЫ КОМАНДЫ: внутренний мессенджер (как MAX, только для сотрудников) =================
    «Сообщения» → «Чаты»: личные переписки, группы, чат объекта, «Вся команда». Фото, видео, файлы, голосовые,
