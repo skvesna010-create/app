@@ -7259,6 +7259,18 @@ bellPanel = (function(f){ return function(){ f.apply(this, arguments); var p = $
   var t = $('.belltest', p); if (t) p.insertBefore(row, t); else { var h0 = $('.bellh', p); if (h0 && h0.nextSibling) p.insertBefore(row, h0.nextSibling); else p.appendChild(row); } }; })(bellPanel);
 window.dmNotify = function(d){ sndPlay(d.k); dmToast(d); };
 
+/* ---------- старое приложение (открывается через Samsung Internet и т.п.) — уведомления не работают: просим обновить ---------- */
+function dmApkCheck(){ if (!/Android/.test(navigator.userAgent)) return; var ref = /android-app:\/\/ru\.domilia/.test(document.referrer || '') || sessionStorage.getItem('dmApk') === '1', hasV = /[?&]apk=\d+/.test(location.search) || sessionStorage.getItem('dmApkNew') === '1';
+  if (/[?&]apk=\d+/.test(location.search)) try { sessionStorage.setItem('dmApkNew', '1'); } catch(e){}
+  if (!ref) return; var ua = navigator.userAgent, chrome = /Chrome\//.test(ua) && !/SamsungBrowser|YaBrowser|OPR\/|Edg\//.test(ua);
+  var old = !hasV, noChrome = hasV && !chrome; if (!old && !noChrome) return; if (sessionStorage.getItem('dmApkAsk')) return; try { sessionStorage.setItem('dmApkAsk', '1'); } catch(e){}
+  var d = h('div', { class:'dlg' }), c = h('div', { class:'card dmupd' }, [h('img', { src:'/n/bell.png', alt:'' }), h('h3', { text:old ? 'Обновите приложение Домилия Про' : 'Нужен Google Chrome' }),
+    h('p', { text:old ? 'У вас старая версия приложения: она открывается через ' + (/SamsungBrowser/.test(ua) ? 'Samsung Internet' : /YaBrowser/.test(ua) ? 'Яндекс Браузер' : 'другой браузер') + ', поэтому заявки, сообщения и задачи не приходят уведомлениями. В новой версии уведомления приходят от «Домилия Про» со звуком, как в мессенджере.' : 'Приложение открывается через ' + (/SamsungBrowser/.test(ua) ? 'Samsung Internet' : 'другой браузер') + ' — он не умеет присылать уведомления от имени приложения. Установите или включите Google Chrome, затем закройте и снова откройте Домилию.' }),
+    old ? h('ol', { class:'dmupdl' }, [h('li', { text:'Нажмите «Скачать новую версию».' }), h('li', { text:'Удалите старую Домилию Про: долгое нажатие на значок → «Удалить».' }), h('li', { text:'Откройте скачанный файл domilia.apk → «Установить».' }), h('li', { text:'Откройте Домилию, войдите и включите уведомления в колокольчике.' })]) : null,
+    h('div', { class:'row' }, [old ? h('a', { class:'btn', href:APK_URL, text:'Скачать новую версию' }) : h('a', { class:'btn', href:'https://play.google.com/store/apps/details?id=com.android.chrome', target:'_blank', rel:'noopener', text:'Открыть Chrome в Play Маркете' }), btn('', 'Позже', 'lt', function(){ d.remove(); })])]);
+  d.appendChild(c); document.body.appendChild(d); }
+setTimeout(dmApkCheck, 2500);
+
 /* ================= ЧАТЫ КОМАНДЫ: внутренний мессенджер (как MAX, только для сотрудников) =================
    «Сообщения» → «Чаты»: личные переписки, группы, чат объекта, «Вся команда». Фото, видео, файлы, голосовые,
    ответ на сообщение, «прочитано», без звука. Хранится на сервере компании; новое сообщение — пуш на телефон. */
