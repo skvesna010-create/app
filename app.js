@@ -7275,7 +7275,7 @@ setTimeout(dmApkCheck, 2500);
    «Сообщения» → «Чаты»: личные переписки, группы, чат объекта, «Вся команда». Фото, видео, файлы, голосовые,
    ответ на сообщение, «прочитано», без звука. Хранится на сервере компании; новое сообщение — пуш на телефон. */
 Object.assign(ICO, { clip:'<path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6"/>', mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-  tick:'<path d="M4 12.5l5 5L20 6.5"/>', ticks:'<path d="M2 12.5l5 5L18 6.5M11 16l1.5 1.5L22 6.5"/>', dots:'<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>', reply:'<path d="M10 8L4 13l6 5M4 13h11a5 5 0 0 1 5 5v1"/>', file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>', xx:'<path d="M6 6l12 12M18 6L6 18"/>', back:'<path d="M15 5l-7 7 7 7"/>', mute:'<path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6"/>' });
+  tick:'<path d="M4 12.5l5 5L20 6.5"/>', ticks:'<path d="M2 12.5l5 5L18 6.5M11 16l1.5 1.5L22 6.5"/>', dots:'<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>', reply:'<path d="M10 8L4 13l6 5M4 13h11a5 5 0 0 1 5 5v1"/>', file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>', xx:'<path d="M6 6l12 12M18 6L6 18"/>', back:'<path d="M15 5l-7 7 7 7"/>', smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.4"/>', pause:'<path d="M8 5v14M16 5v14" stroke-width="3"/>', mute:'<path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6"/>' });
 var TC = { me:0, people:[], pt:0, rooms:[], unread:0, stamp:0, room:null, msgs:[], replies:{}, reads:{}, more:false, timer:0, reply:null, edit:null, q:'' };
 function tcOk(){ return SRV.on(); }
 function tcApi(path, body, method){ var s = SRV.get(); if (!SRV.on()) return Promise.reject(new Error('Нет связи с сервером'));
@@ -7409,7 +7409,7 @@ function tcMedia(M){ var box = h('div', { class:'tcmd' + (M.filter(function(x){ 
   M.forEach(function(x){ var u = x.pend ? x.pend : mediaUrl(x.id);
     if (x.k === 'p') box.appendChild(h('img', { class:'tcimg', src:u, alt:'', onload:function(){ var l = $('.tcm'); if (l && l.scrollHeight - l.scrollTop - l.clientHeight < this.clientHeight + 160) l.scrollTop = l.scrollHeight; }, onclick:function(e){ e.stopPropagation(); viewer(x.pend ? x.pend : mediaUrl(x.id)); } }));
     else if (x.k === 'v') box.appendChild(h('video', { class:'tcvid', src:u, controls:true, preload:'metadata', playsinline:true }));
-    else if (x.k === 'a') box.appendChild(h('div', { class:'tcaud' }, [h('audio', { src:u, controls:true, preload:'metadata' }), x.dur ? h('small', { text:Math.floor(x.dur / 60) + ':' + ('0' + Math.round(x.dur % 60)).slice(-2) }) : null]));
+    else if (x.k === 'a') box.appendChild(tcVoice(u, x.dur));
     else box.appendChild(h('a', { class:'tcfile', href:x.pend ? '#' : mediaUrl(x.id, x.name || 'файл'), target:'_blank', rel:'noopener' }, [ic('file'), h('span', {}, [h('b', { text:x.name || 'Файл' }), h('small', { text:x.size ? tcSize(x.size) : '' })])])); });
   if (M.some(function(x){ return x.pend; })) box.appendChild(h('small', { class:'muted', text:'отправляется…' }));
   return box; }
@@ -7439,14 +7439,18 @@ function tcBar(){ var b = $('.tcrb'); if (!b) return; b.innerHTML = ''; var m = 
 function tcComposer(){ var t = h('textarea', { class:'tcin', rows:'1', placeholder:'Сообщение' }), fi = h('input', { type:'file', multiple:true, style:'display:none' });
   var send = h('button', { class:'tcsend', type:'button', title:'Отправить' }, [ic('send')]), mic = h('button', { class:'tcib tcmic', type:'button', title:'Голосовое сообщение' }, [ic('mic')]);
   var att = h('button', { class:'tcib', type:'button', title:'Фото, видео, файл', onclick:function(){ fi.click(); } }, [ic('clip')]);
-  function sz(){ t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; var has = !!t.value.trim(); send.style.display = has ? '' : 'none'; mic.style.display = has || !window.MediaRecorder ? 'none' : ''; }
+  function sz(){ t.style.height = 'auto'; var hh = t.scrollHeight + 2; t.style.height = Math.min(160, hh) + 'px'; t.style.overflowY = hh > 160 ? 'auto' : 'hidden'; var has = !!t.value.trim(); send.style.display = has ? '' : 'none'; mic.style.display = has || !window.MediaRecorder ? 'none' : ''; }
   t.oninput = function(){ sz(); if (t.value.trim() && !TC.edit && TC.room && Date.now() - TC.tySent > 3000){ TC.tySent = Date.now(); tcApi('/tc/rooms/' + encodeURIComponent(TC.room.id) + '/typing', {}).catch(function(){}); } }; t.onkeydown = function(e){ if (e.key === 'Enter' && !e.shiftKey && innerWidth > 760){ e.preventDefault(); go1send(); } };
   function go1send(){ var x = t.value.trim(); if (!x) return; if (TC.edit){ var m = TC.edit; tcApi('/tc/msgs/' + m.id, { text:x }, 'PUT').then(function(){ m.text = x; m.edited = true; TC.edit = null; tcBar(); t.value = ''; sz(); tcDraw(); }).catch(function(e){ toast(e.message); }); return; }
-    t.value = ''; sz(); TC.tySent = 0; tcSend({ text:x }); }
+    t.value = ''; sz(); TC.tySent = 0; tcSend({ text:x }); tcEmoRecent(x); }
   send.onclick = go1send;
   fi.onchange = function(){ var L = [].slice.call(fi.files); fi.value = ''; if (L.length) tcFiles(L); };
   mic.onclick = function(){ tcRec(wrap); };
-  var wrap = h('div', { class:'tccomp' }, [h('div', { class:'tcrb', style:'display:none' }), h('div', { class:'tcrow' }, [att, fi, t, mic, send])]); setTimeout(sz, 0);
+  var em = h('button', { class:'tcib tcemb', type:'button', title:'Смайлики' }, [ic('smile')]), ep = null;
+  em.onclick = function(){ if (ep){ ep.remove(); ep = null; em.classList.remove('on'); if (innerWidth <= 760) t.focus(); return; } ep = tcEmoji(function(x){ var a = t.selectionStart != null ? t.selectionStart : t.value.length, b = t.selectionEnd != null ? t.selectionEnd : a; t.value = t.value.slice(0, a) + x + t.value.slice(b); var c = a + x.length; try { t.setSelectionRange(c, c); } catch(e){} sz(); if (innerWidth > 760) t.focus(); });
+    em.classList.add('on'); if (innerWidth <= 760) t.blur(); wrap.appendChild(ep); setTimeout(tcVV, 50); };
+  t.addEventListener('focus', function(){ if (ep && innerWidth <= 760){ ep.remove(); ep = null; em.classList.remove('on'); } });
+  var wrap = h('div', { class:'tccomp' }, [h('div', { class:'tcrb', style:'display:none' }), h('div', { class:'tcrow' }, [att, fi, t, em, mic, send])]); setTimeout(sz, 0);
   t.addEventListener('paste', function(e){ var it = [].slice.call((e.clipboardData || {}).items || []).filter(function(i){ return i.kind === 'file'; }).map(function(i){ return i.getAsFile(); }).filter(Boolean); if (it.length){ e.preventDefault(); tcFiles(it); } });
   return wrap; }
 function tcSend(o){ var R = TC.room; if (!R) return Promise.resolve(); var rep = TC.reply; TC.reply = null; tcBar();
@@ -7466,15 +7470,51 @@ function tcFiles(L){ var big = L.filter(function(f){ return f.size > 300 * 10485
     else { pend.push({ k:'f', name:f.name, size:f.size, pend:'#' }); ups.push(tcUp(new Blob([f], { type:'application/octet-stream' }), 'f', f.name).then(function(id){ return { id:id, k:'f', name:f.name, size:f.size }; })); } });
   var t = $('.tcin'), x = t ? t.value.trim() : ''; if (t && x && !TC.edit){ t.value = ''; t.dispatchEvent(new Event('input')); } else x = '';
   tcSend({ text:x, pend:pend, up:Promise.all(ups) }); }
-function tcRec(wrap){ if (!navigator.mediaDevices || !window.MediaRecorder) return toast('Запись голоса на этом устройстве недоступна');
-  navigator.mediaDevices.getUserMedia({ audio:true }).then(function(st){ var mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].filter(function(x){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x); })[0], rec = new MediaRecorder(st, mt ? { mimeType:mt } : undefined), parts = [], t0 = Date.now(), cancel = false;
-    var row = $('.tcrow', wrap), tm = h('b', { text:'0:00' }), bar = h('div', { class:'tcrow tcrec' }, [h('button', { class:'tcib', type:'button', title:'Отменить', onclick:function(){ cancel = true; rec.stop(); } }, [ic('xx')]), h('span', { class:'tcdot' }), tm, h('span', { class:'muted sm', text:'идёт запись' }), h('span', { class:'sp' }), h('button', { class:'tcsend', type:'button', title:'Отправить', onclick:function(){ rec.stop(); } }, [ic('send')])]);
-    row.style.display = 'none'; wrap.appendChild(bar); var iv = setInterval(function(){ var s = Math.round((Date.now() - t0) / 1000); tm.textContent = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); if (s >= 600) rec.stop(); }, 300);
-    rec.ondataavailable = function(e){ if (e.data && e.data.size) parts.push(e.data); };
-    rec.onstop = function(){ clearInterval(iv); st.getTracks().forEach(function(x){ x.stop(); }); bar.remove(); row.style.display = ''; if (cancel) return; var dur = (Date.now() - t0) / 1000; if (dur < 0.8) return toast('Слишком коротко');
-      var type = (rec.mimeType || 'audio/webm').split(';')[0], blob = new Blob(parts, { type:type }), u = URL.createObjectURL(blob);
-      tcSend({ pend:[{ k:'a', pend:u, dur:dur }], up:tcUp(blob, 'a', /mp4/.test(type) ? 'voice.m4a' : 'voice.webm').then(function(id){ return [{ id:id, k:'a', dur:Math.round(dur) }]; }) }); };
-    rec.start(250); }).catch(function(){ toast('Нет доступа к микрофону — разрешите его в настройках браузера'); }); }
+/* голосовое: нажали микрофон — идёт запись (таймер, уровень), «Отправить» или «×». Без удержания пальца — запись не обрывается случайно */
+var TCREC = null;
+function tcMmss(sec){ sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
+function tcRec(wrap){ if (TCREC) return; if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return toast('Запись голоса на этом устройстве недоступна');
+  var row = $('.tcrow', wrap), tm = h('b', { text:'0:00' }), lvl = h('span', { class:'tclvl' }, [h('i')]), sendB = h('button', { class:'tcsend', type:'button', title:'Отправить' }, [ic('send')]), cancelB = h('button', { class:'tcib', type:'button', title:'Отменить' }, [ic('xx')]);
+  var bar = h('div', { class:'tcrow tcrec' }, [cancelB, h('span', { class:'tcdot' }), tm, lvl, h('span', { class:'sp' }), h('small', { class:'muted', text:'Запрашиваю микрофон…' }), sendB]);
+  row.style.display = 'none'; wrap.appendChild(bar); TCREC = { bar:bar };
+  function end(){ bar.remove(); row.style.display = ''; var R = TCREC; TCREC = null; if (R){ clearInterval(R.iv); try { R.an && R.ac && R.ac.close(); } catch(e){} if (R.st) R.st.getTracks().forEach(function(x){ x.stop(); }); } }
+  cancelB.onclick = function(){ if (TCREC){ TCREC.cancel = true; if (TCREC.rec && TCREC.rec.state !== 'inactive') TCREC.rec.stop(); else end(); } };
+  sendB.onclick = function(){ if (TCREC && TCREC.rec && TCREC.rec.state !== 'inactive'){ sendB.disabled = true; TCREC.rec.stop(); } };
+  navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true, autoGainControl:true } }).then(function(st){ if (!TCREC){ st.getTracks().forEach(function(x){ x.stop(); }); return; }
+    var mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].filter(function(x){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x); })[0], rec;
+    try { rec = new MediaRecorder(st, mt ? { mimeType:mt, audioBitsPerSecond:48000 } : undefined); } catch(e){ rec = new MediaRecorder(st); }
+    var R = TCREC; R.st = st; R.rec = rec; R.parts = []; R.t0 = Date.now(); $('small', bar).textContent = 'идёт запись';
+    try { var AC = window.AudioContext || window.webkitAudioContext; R.ac = new AC(); var src = R.ac.createMediaStreamSource(st); R.an = R.ac.createAnalyser(); R.an.fftSize = 256; src.connect(R.an); R.buf = new Uint8Array(R.an.fftSize); } catch(e){}
+    R.iv = setInterval(function(){ var s = (Date.now() - R.t0) / 1000; tm.textContent = tcMmss(s); if (R.an){ R.an.getByteTimeDomainData(R.buf); var m = 0; for (var i = 0; i < R.buf.length; i++) m = Math.max(m, Math.abs(R.buf[i] - 128)); lvl.firstChild.style.width = Math.min(100, m * 1.6) + '%'; } if (s >= 600) rec.stop(); }, 120);
+    rec.ondataavailable = function(e){ if (e.data && e.data.size) R.parts.push(e.data); };
+    rec.onerror = function(){ toast('Запись прервалась'); R.cancel = true; end(); };
+    rec.onstop = function(){ var dur = (Date.now() - R.t0) / 1000, cancel = R.cancel, type = (rec.mimeType || mt || 'audio/webm').split(';')[0]; end(); if (cancel) return;
+      setTimeout(function(){ if (dur < 1 || !R.parts.length) return toast('Слишком коротко — говорите после того, как пошёл таймер');
+        var blob = new Blob(R.parts, { type:type }), u = URL.createObjectURL(blob);
+        tcSend({ pend:[{ k:'a', pend:u, dur:dur }], up:tcUp(blob, 'a', /mp4/.test(type) ? 'voice.m4a' : /ogg/.test(type) ? 'voice.ogg' : 'voice.webm').then(function(id){ return [{ id:id, k:'a', dur:Math.round(dur) }]; }) }); }, 60); };
+    rec.start(200); })
+  .catch(function(e){ end(); toast(e && e.name === 'NotAllowedError' ? 'Нет доступа к микрофону — разрешите его: Настройки телефона → Приложения → Chrome → Разрешения → Микрофон' : 'Микрофон не включился: ' + (e && e.message || e)); }); }
+/* плеер голосового: кнопка, полоса, время — длительность берём свою (у записей из браузера её часто нет) */
+var TCPLAY = null;
+function tcVoice(src, dur){ var a = null, pb = h('button', { class:'tcvp', type:'button', title:'Слушать' }, [ic('play')]), fill = h('i'), track = h('span', { class:'tcvt' }, [fill]), tt = h('small', { text:tcMmss(dur) });
+  function total(){ return a && isFinite(a.duration) && a.duration > 0 ? a.duration : dur || 0; }
+  function draw(){ var T = total(); fill.style.width = (T ? Math.min(100, a.currentTime / T * 100) : 0) + '%'; tt.textContent = a.paused ? tcMmss(a.currentTime > 0 ? a.currentTime : T) : tcMmss(a.currentTime); pb.innerHTML = ''; pb.appendChild(ic(a.paused ? 'play' : 'pause')); }
+  function mk(){ if (a) return a; a = new Audio(); a.preload = 'auto'; a.src = src; a.ontimeupdate = draw; a.onpause = draw; a.onplay = draw; a.onended = function(){ a.currentTime = 0; draw(); }; a.onerror = function(){ toast('Не удалось воспроизвести запись'); }; return a; }
+  pb.onclick = function(e){ e.stopPropagation(); mk(); if (a.paused){ if (TCPLAY && TCPLAY !== a) TCPLAY.pause(); TCPLAY = a; a.play().catch(function(){ toast('Не удалось воспроизвести запись'); }); } else a.pause(); };
+  track.onclick = function(e){ e.stopPropagation(); mk(); var r = track.getBoundingClientRect(), T = total(); if (!T) return; var k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); try { a.currentTime = k * T; } catch(x){} draw(); };
+  return h('div', { class:'tcaud' }, [pb, track, tt]); }
+/* смайлики */
+var TC_EMO = [['Часто', []], ['Лица', '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 😘 😋 😎 🤩 🥳 😏 🙃 🤔 🤨 😐 😑 😶 🙄 😬 😮 😯 😲 😳 🥺 😢 😭 😤 😡 🤯 😱 😴 🤤 🤒 🤕 🤧 😷 🤝 🫡'.split(' ')],
+  ['Жесты', '👍 👎 👌 ✌️ 🤞 🤙 👋 👏 🙌 🙏 💪 👊 ✊ 🤛 🤜 ☝️ 👆 👇 👉 👈 ✋ 🖐 🤚 🫶 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💯 🔥 ⭐ ✨ ⚡ 💥 ✅ ❌ ❗ ❓ ⚠️ ⛔ 🆗 🆕'.split(' ')],
+  ['Работа', '🏠 🏢 🏗 🧱 🔨 🪛 🔧 🪚 🧰 🪜 🪣 🖌 🎨 🧹 🚿 🛁 🚽 🚰 💡 🔌 🪟 🚪 🛋 🛏 🪑 🧯 📦 🚚 🚗 📐 📏 📋 📝 📌 📎 📷 🎥 📞 📱 💻 🧾 💰 💳 📅 ⏰ ⏳ 🔑 🗝'.split(' ')],
+  ['Ещё', '☀️ 🌤 ☁️ 🌧 ❄️ 🌈 🌙 🍀 🌹 🌸 🎉 🎁 🎂 🍰 ☕ 🍵 🍕 🍔 🍺 🥂 🍾 ⚽ 🏆 🥇 🚀 ✈️ 🏖 🎯 🧠 👀 🙈 🙊 💤 🆘'.split(' ')]];
+function tcEmoRecent(txt){ var re = /\p{Extended_Pictographic}️?/gu, L; try { L = String(txt).match(re); } catch(e){ return; } if (!L) return; var R = []; try { R = JSON.parse(localStorage.getItem('dmEmoR') || '[]'); } catch(e){}
+  L.forEach(function(x){ R = [x].concat(R.filter(function(y){ return y !== x; })); }); try { localStorage.setItem('dmEmoR', JSON.stringify(R.slice(0, 24))); } catch(e){} }
+function tcEmoji(pick){ var R = []; try { R = JSON.parse(localStorage.getItem('dmEmoR') || '[]'); } catch(e){} if (!R.length) R = ['👍', '🙏', '👌', '✅', '🔥', '😊', '😂', '❤️', '🤝', '💪', '👏', '😉'];
+  var cats = TC_EMO.map(function(c, i){ return i ? c : ['Часто', R]; }), grid = h('div', { class:'tceg' }), tabs = h('div', { class:'tcet' }), cur = 0;
+  function draw(){ grid.innerHTML = ''; cats[cur][1].forEach(function(x){ grid.appendChild(h('button', { type:'button', text:x, onclick:function(){ pick(x); tcEmoRecent(x); } })); }); $$('button', tabs).forEach(function(b, i){ b.classList.toggle('on', i === cur); }); grid.scrollTop = 0; }
+  cats.forEach(function(c, i){ tabs.appendChild(h('button', { type:'button', text:c[0], onclick:function(){ cur = i; draw(); } })); }); draw();
+  return h('div', { class:'tcep' }, [tabs, grid]); }
 
 /* ---------- кнопка «Чат объекта» в карточке объекта ---------- */
 V.obj = (function(f){ return function(w, a){ f.apply(this, arguments); var o = byId(S.objs, String(a || '').split('|')[0]); if (!o || !tcOk()) return; var bar = $('#barR'); if (!bar || $('.tcobj', bar)) return;
