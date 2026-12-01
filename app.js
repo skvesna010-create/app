@@ -6292,6 +6292,7 @@ var goPr0 = go; go = function(){ try { if (S.org && S.org.pos) S.org.pos.forEach
 var GUIDE = {
   prorab:['Прораб', [
     ['Мой день', ['До 9:00 — на объекте или на связи. Открыть «Мой день»: блок «Сегодня» показывает, что нужно сделать.', 'В течение дня — объезд объектов, приёмка узлов, решение вопросов бригады.', 'До 20:00 — отчёт по КАЖДОМУ объекту, где сегодня работали. В 19:00 придёт напоминание, если отчёта нет, в 20:30 руководитель видит, кто не сдал.', 'Задачи в ленте: «Взял в работу» → сделал → «Сделано» с фото. Задача без отметки считается невыполненной.']],
+    ['Замер у нового клиента (пока нет ПМ)', ['Замер назначает руководитель или менеджер — приходит уведомление, замер появляется в «Моём дне» в блоке «Выезды и замеры» и в Календаре.', 'За 1–2 часа позвонить клиенту (кнопка «Позвонить» на странице замера), «Маршрут» откроет карту. Взять дальномер, рулетку, правило 2 м, уровень, фонарь, бахилы.', 'На объекте открыть замер и заполнять лист сразу: чек-лист, объект, обмер каждого помещения (длина, ширина, высота — площадь программа считает сама), пожелания клиента, заметки.', 'Фото и видео — только кнопками в листе: каждая комната из угла, 4 стены, пол, потолок; щиток, стояки, окна, стена с правилом. Минимум 5 фото и видео-обход 1–2 минуты.', 'Цену и сроки клиенту не называть: «Посчитаем по замеру и пришлём смету в течение 24 часов».', 'Нажать «Замер завершён». Пока лист не заполнен, программа покажет, чего не хватает. Дальше само: лист уходит на смету, заявка — на «Замер проведён», всё сохраняется на Яндекс Диске.']],
     ['Как сдать отчёт', ['«Мой день» → у нужного объекта кнопка «Отчёт».', 'Отметить чек-лист: работы по графику, чисто, материалов хватает на 2 дня.', 'Написать коротко: что сделано сегодня, сколько людей, что мешает, что нужно (материал, решение заказчика).', 'Нажать «Снять фото» или «Снять видео» — камера откроется в программе. 5–10 фото. Из галереи загрузить нельзя: программа записывает время и место съёмки и сверяет место с объектом. Дождаться, пока загрузка дойдёт до 100%, и отправить.', 'Есть скрытые работы (трубы, проводка, гидроизоляция) — поставить галочку «Есть скрытые работы»: их надо принять до закрытия.', 'Нажать «Отправить отчёт». Руководитель нажмёт «Отчёт принят» или напишет комментарий — ответить на него в той же записи.']],
     ['Как фотографировать', ['Снимать только самому, на объекте, камерой в программе. Фото, присланное бригадой, в отчёт не попадёт. Включите геолокацию для браузера.', 'Телефон горизонтально, объектив протереть, свет включить.', 'Каждая комната — общий план от двери, весь пол и стены в кадре.', 'Узлы крупно: углы, примыкания, швы плитки, выводы труб и розеток.', 'Скрытые работы — до закрытия: с рулеткой или уровнем в кадре, чтобы были видны размеры и уклон.', 'Проблема — фото проблемы и рядом общий план, чтобы было понятно, где это.', 'Не снимать: лица, документы, номер квартиры, вещи заказчика.']],
     ['Как снимать видео (6 на объект)', ['Шесть обязательных: 1 Старт, 2 Демонтаж, 3 Инженерия, 4 Черновые, 5 Чистовые, 6 Финал. Плюс дополнительные — интересный узел, «как правильно» — идут в бонус.', 'Начать словами: «Компания Домилия, ремонт квартир в Екатеринбурге. ЖК такой-то, квартира такая-то площадь».', 'Телефон горизонтально, идти медленно, полный проход по всем комнатам, 2–5 минут.', 'Комментировать: что сделано, как и почему так правильно. На старте — что будем делать, на финале — что сделали.', 'Без лиц, без адреса и номера квартиры, без документов. ЖК называть можно.', 'В программе: «Мой день» → «Видео» → выбрать какое → «Снять видео». До 5 минут, в полном качестве: это видео сразу идёт в соцсети, в MAX отдельно присылать не нужно. Снимать при хорошем интернете или дождаться загрузки на Wi-Fi.']],
@@ -6407,14 +6408,14 @@ function camLine(x){ var r = camCheck(x); if (!r.n) return null; var p = [];
 var UPQ = {};
 function mediaUrl(id, dl){ var s = SRV.get(); return SRV.url() + '/media/' + id + '?t=' + encodeURIComponent(s.token || '') + (dl ? '&dl=' + encodeURIComponent(dl) : ''); }
 function mediaUp(id, blob, ext, m){ var u = UPQ[id] = { p:0, blob:blob, ext:ext, m:m, err:'' }; return new Promise(function(ok){ if (!SRV.on()){ u.err = 'нет связи с сервером'; return ok(false); }
-  var x = new XMLHttpRequest(); x.open('PUT', SRV.url() + '/media/' + id + '?name=' + ext + (m ? '&oid=' + encodeURIComponent(m.oid || '') + '&n=' + encodeURIComponent(mName(m, m.oid)) : '')); x.setRequestHeader('Authorization', 'Bearer ' + SRV.get().token); x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+  var x = new XMLHttpRequest(); x.open('PUT', SRV.url() + '/media/' + id + '?name=' + ext + (m ? '&oid=' + encodeURIComponent(m.oid || '') + '&n=' + encodeURIComponent(mName(m, m.oid)) + (m.fold ? '&fold=' + encodeURIComponent(m.fold) : '') : '')); x.setRequestHeader('Authorization', 'Bearer ' + SRV.get().token); x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
   x.upload.onprogress = function(e){ if (e.lengthComputable){ u.p = e.loaded / e.total; upDraw(); } };
   x.onload = function(){ if (x.status < 300){ delete UPQ[id]; upDraw(); ok(true); } else { u.err = 'ошибка ' + x.status; upDraw(); ok(false); } };
   x.onerror = function(){ u.err = 'нет связи'; upDraw(); ok(false); }; x.send(blob); }); }
 function upDraw(){ [].slice.call(document.querySelectorAll('[data-up]')).forEach(function(el){ var u = UPQ[el.getAttribute('data-up')]; el.textContent = !u ? '' : u.err ? 'не загрузилось — нажмите, чтобы повторить' : 'загрузка ' + Math.round(u.p * 100) + '%'; el.className = 'upst' + (u && u.err ? ' err' : ''); }); }
 function upPending(list){ return (list || []).filter(function(m){ return UPQ[m.id]; }).length; }
 function mName(m, oid){ var o = oid && byId(S.objs, oid), d = (m.at || new Date().toISOString()).slice(0, 16).replace('T', '_').replace(':', '-');
-  return ('Домилия_' + (o ? '№' + o.num + '_' + (o.jk || o.addr || '') : '') + '_' + d + '_' + (m.k === 'v' ? 'видео' : 'фото')).replace(/[\s,.«»"]+/g, '_').replace(/_+/g, '_') + (m.k === 'v' ? (m.mt && /mp4/.test(m.mt) ? '.mp4' : '.webm') : '.jpg'); }
+  return ('Домилия_' + (o ? '№' + o.num + '_' + (o.jk || o.addr || '') : (m.nm || '')) + '_' + d + '_' + (m.k === 'v' ? 'видео' : 'фото')).replace(/[\s,.«»"]+/g, '_').replace(/_+/g, '_') + (m.k === 'v' ? (m.mt && /mp4/.test(m.mt) ? '.mp4' : '.webm') : '.jpg'); }
 function mDownload(m, oid){ var a = h('a', { download:mName(m, oid) });
   if (m.srv) { a.href = mediaUrl(m.id, mName(m, oid)); document.body.appendChild(a); a.click(); a.remove(); return Promise.resolve(); }
   return idbGet(m.k === 'v' ? 'doc' : 'ph', m.id).then(function(r){ if (!r) return toast('Файл ещё не загрузился'); a.href = m.k === 'v' ? r.v : r.full; document.body.appendChild(a); a.click(); a.remove(); }); }
@@ -6436,14 +6437,14 @@ fThumbs = (function(f){ return function(media, big){ if (!(media || []).some(fun
 
 /* --- окно камеры --- */
 function camOid(){ var box = $('.dlg.fdlg'); if (!box) return ''; var L = [].slice.call(box.querySelectorAll('label')).filter(function(l){ return /^Объект/.test((l.firstChild && l.firstChild.textContent) || l.textContent); })[0], s = L && $('select', L); return s ? s.value : ''; }
-function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.objs, oid);
+function camOpen(list, redraw, mode0, cx){ var oid = cx ? '' : camOid(), o = cx || (oid && byId(S.objs, oid));
   if (!o) return toast('Сначала выберите объект в отчёте');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Камера недоступна. Отчёт с фото и видео делается с телефона.');
   var mode = mode0 || 'p', stream = null, rec = null, chunks = [], t0 = 0, tick = 0, made = 0, MAXS = 300;
   var vid = h('video', { autoplay:'', playsinline:'', muted:'' }); vid.muted = true; vid.setAttribute('playsinline', '');
   var gps = h('div', { class:'camgps' }), cnt = h('span', { class:'camn' }), tm = h('div', { class:'camt' });
   var shot = h('button', { class:'camshot', type:'button', title:'Снять' }), mp = h('button', { type:'button', class:'cammode' }), done = h('button', { type:'button', class:'camdone', text:'Готово' });
-  var box = h('div', { class:'cam' }, [h('div', { class:'camtop' }, [h('b', { text:'№' + o.num + ' ' + (o.addr || o.name) }), gps]), h('div', { class:'camv' }, [vid, tm]), h('div', { class:'cambar' }, [mp, shot, h('div', { class:'camr' }, [cnt, done])])]);
+  var box = h('div', { class:'cam' }, [h('div', { class:'camtop' }, [h('b', { text:o.head || ('№' + o.num + ' ' + (o.addr || o.name)) }), gps]), h('div', { class:'camv' }, [vid, tm]), h('div', { class:'cambar' }, [mp, shot, h('div', { class:'camr' }, [cnt, done])])]);
   function stat(){ var g = geoNow(); gps.className = 'camgps ' + (g ? (o.geo ? (geoDist(o.geo, g) > Math.max(150, g.acc + (o.geo.acc || 0)) ? 'bad' : 'ok') : 'warn') : 'bad');
     gps.textContent = g ? (o.geo ? 'до объекта ' + geoTxt(geoDist(o.geo, g)) + ' · точность ' + g.acc + ' м' : 'GPS есть, точность ' + g.acc + ' м · точка объекта не задана') : 'GPS: ' + (GEO.err || 'поиск…'); }
   function mdraw(){ mp.textContent = mode === 'p' ? 'Режим: фото' : 'Режим: видео'; shot.className = 'camshot' + (mode === 'v' ? ' v' : '') + (rec ? ' rec' : ''); cnt.textContent = made ? 'снято: ' + made : ''; }
@@ -6457,7 +6458,7 @@ function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.obj
     var big = (typeof ImageCapture !== 'undefined' && tr) ? new ImageCapture(tr).takePhoto().catch(function(){ return null; }) : Promise.resolve(null);
     big.then(function(bl){ if (bl) return bl; return fetch(frameUrl(4000, 0.92)).then(function(r){ return r.blob(); }); }).then(function(bl){ var url = URL.createObjectURL(bl);
       return Promise.all([shrink(url, 1600, 0.84), shrink(url, 360, 0.7)]).then(function(r){ URL.revokeObjectURL(url); return idbPut('ph', { id:id, full:r[0], th:r[1], at:at, geo:g, cam:1, oid:o.id }); })
-        .then(function(){ var m = { id:id, oid:o.id, k:'p', cam:1, at:at, geo:g, by:fMe(), srv:SRV.on() ? 1 : 0 }; list.push(m); made++; mdraw(); if (m.srv) mediaUp(id, bl, 'jpg', m); }); }).catch(function(){ toast('Фото не сохранилось'); }); }
+        .then(function(){ var m = { id:id, oid:o.id || '', fold:o.fold, nm:o.nm, k:'p', cam:1, at:at, geo:g, by:fMe(), srv:SRV.on() ? 1 : 0 }; list.push(m); made++; mdraw(); if (m.srv) mediaUp(id, bl, 'jpg', m); }); }).catch(function(){ toast('Фото не сохранилось'); }); }
   function vstart(){ if (!vid.videoWidth) return toast('Камера ещё не готова'); if (typeof MediaRecorder === 'undefined') return toast('Этот телефон не умеет записывать видео в программе — обновите браузер');
     if (!SRV.on()) return toast('Видео загружается на сервер — войдите в программу с интернетом');
     var mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].filter(function(t){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] || '';
@@ -6465,7 +6466,7 @@ function camOpen(list, redraw, mode0){ var oid = camOid(), o = oid && byId(S.obj
     chunks = []; var g0 = geoNow(), at = new Date().toISOString(), th = frameUrl(1600, 0.84); rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function(){ clearInterval(tick); tm.textContent = ''; var type = (rec.mimeType || mt || 'video/webm').split(';')[0], bl = new Blob(chunks, { type:type }), g = geoNow() || g0, id = 'f' + uid(); rec = null; mdraw();
       shrink(th, 360, 0.7).then(function(t){ return idbPut('ph', { id:id, full:th, th:t, at:at, geo:g, cam:1, oid:o.id, video:1 }); }).then(function(){
-        var m = { id:id, oid:o.id, k:'v', cam:1, at:at, geo:g, by:fMe(), srv:1, mt:type, sec:Math.round((Date.now() - t0) / 1000) }; list.push(m); made++; mdraw(); mediaUp(id, bl, /mp4/.test(type) ? 'mp4' : 'webm', m); toast('Видео сохранено, загружается'); }); };
+        var m = { id:id, oid:o.id || '', fold:o.fold, nm:o.nm, k:'v', cam:1, at:at, geo:g, by:fMe(), srv:1, mt:type, sec:Math.round((Date.now() - t0) / 1000) }; list.push(m); made++; mdraw(); mediaUp(id, bl, /mp4/.test(type) ? 'mp4' : 'webm', m); toast('Видео сохранено, загружается'); }); };
     rec.start(1000); t0 = Date.now(); tick = setInterval(function(){ var s = Math.round((Date.now() - t0) / 1000); tm.textContent = '● ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' из 5:00'; if (s >= MAXS && rec) rec.stop(); }, 500); mdraw(); }
   shot.onclick = function(){ if (mode === 'p') return photo(); if (rec) rec.stop(); else vstart(); };
   mp.onclick = function(){ if (rec) return; mode = mode === 'p' ? 'v' : 'p'; mdraw(); start(); };
@@ -6687,7 +6688,7 @@ function visitDlg(d, pre, after){ var c = client(d.cid), o = d.oid && byId(S.obj
     field('Кто едет — им придёт уведомление и задача', team), field('Что взять и что важно', area(f, 'note', 'Например: лазерная рулетка, образцы плитки; клиент будет после 18:00')),
     h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Отмена', 'lt', function(){ box.remove(); }), btn('check', 'Назначить выезд', '', function(){
       if (!f.due) return toast('Укажите дату'); if (!f.team.length) return toast('Выберите, кто едет');
-      var t = { id:uid(), type:f.type, note:visitName(f.type) + ' — ' + (c.name || 'клиент') + (f.addr ? ', ' + f.addr : ''), due:f.due, time:f.time, who:f.team[0], team:f.team.slice(), addr:f.addr, did:d.id, oid:d.oid || '', done:false, visit:1, at:new Date().toISOString(), by:m.id || 'owner', memo:f.note };
+      var t = { id:uid(), type:f.type, note:visitName(f.type) + ' — ' + (c.name || 'клиент') + (f.addr ? ', ' + f.addr : ''), due:f.due, time:f.time, who:f.team[0], team:f.team.slice(), addr:f.addr, cname:c.name || '', cphone:c.phone || '', did:d.id, oid:d.oid || '', done:false, visit:1, at:new Date().toISOString(), by:m.id || 'owner', memo:f.note };
       S.tasks.push(t); if (f.type === 'measure') d.measure = f.due + 'T' + (f.time || '10:00');
       if (f.address !== c.addr && f.addr && !c.addr) c.addr = f.addr;
       FEED(); f.team.forEach(function(id){ S.feed.unshift({ id:'vz-' + t.id + '-' + id, t:'task', at:new Date().toISOString(), by:m.id || 'owner', to:[id], oid:d.oid || '', title:'Выезд: ' + visitName(f.type).toLowerCase() + ' ' + fdate(f.due) + ' в ' + (f.time || '—') + ' — ' + (c.name || ''), text:[f.addr ? 'Адрес: ' + f.addr : '', c.phone ? 'Телефон клиента: ' + c.phone : '', f.note ? 'Важно: ' + f.note : '', 'Едут: ' + f.team.map(crewName).join(', ')].filter(Boolean).join('\n'), media:[], urg:1, cm:[], seen:{}, due:f.due, st:'new', visit:t.id }); });
@@ -6701,7 +6702,7 @@ allTasks = (function(f){ return function(){ var L = f.apply(this, arguments), m 
 /* «Мой день»: ближайшие выезды */
 todayItems = (function(f){ return function(id){ var L = f.apply(this, arguments), td = today(), tm = dayAdd(1);
   visitsOf(id).filter(function(t){ return t.due <= tm; }).sort(function(a, b){ return (a.due + a.time) < (b.due + b.time) ? -1 : 1; }).forEach(function(t){ var d = byId(S.deals, t.did), c = d ? client(d.cid) : {};
-    L.unshift({ ok:false, late:t.due < td, text:'Выезд ' + (t.due === td ? 'сегодня' : t.due < td ? fdate(t.due) : 'завтра') + (t.time ? ' в ' + t.time : '') + ': ' + visitName(t.type).toLowerCase() + ' — ' + (c.name || ''), sub:[t.addr, c.phone, (t.team || []).length > 1 ? 'едут: ' + t.team.map(crewName).join(', ') : ''].filter(Boolean).join(' · '), act:function(){ if (d) go('deal', d.id); } }); });
+    L.unshift({ ok:false, late:t.due < td, text:'Выезд ' + (t.due === td ? 'сегодня' : t.due < td ? fdate(t.due) : 'завтра') + (t.time ? ' в ' + t.time : '') + ': ' + visitName(t.type).toLowerCase() + ' — ' + (c.name || t.cname || ''), sub:[t.addr, c.phone || t.cphone, (t.team || []).length > 1 ? 'едут: ' + t.team.map(crewName).join(', ') : ''].filter(Boolean).join(' · '), act:function(){ go('zamer', t.id); } }); });
   return L; }; })(todayItems);
 
 /* ---------- 2. Долгие этапы: дизайн-проект, «отложили», согласование — сразу дата возврата, никаких ложных просрочек ---------- */
@@ -6968,6 +6969,162 @@ V.obj = (function(f){ return function(w, a){ f.apply(this, arguments); var o = b
 
 /* меню: «Продажи» → «Заказчики» */
 (function(){ var g = NAV2.filter(function(x){ return x[0] === 'sales'; })[0]; if (!g) return; g[1] = 'Заказчики'; g[2].forEach(function(it){ if (it[0] === 'crm') it[2] = 'Воронка заявок'; if (it[0] === 'clients') it[2] = 'Все заказчики'; }); })();
+
+/* ================= ЗАМЕР: лист замера с чек-листом, обмером помещений, фото и видео камерой — на выезде, с телефона ================= */
+/* Лист хранится в задаче-выезде (S.tasks), поэтому прораб без доступа к CRM видит и заполняет свой замер.
+   Менеджер видит лист в заявке; заявка сама переходит на «Замер проведён», ответственному — задача по смете. */
+
+var ZCHK0 = [
+  '# Перед выездом',
+  'Позвонил клиенту за 1–2 часа, подтвердил время и адрес',
+  'Взял: лазерный дальномер, рулетку, правило 2 м, уровень, фонарь, бахилы',
+  'Посмотрел заявку: что хочет клиент, есть ли дизайн-проект, бюджет',
+  '# На объекте',
+  'Представился, надел бахилы, выслушал пожелания клиента',
+  'Дом: тип, год, этаж, лифт (грузовой?), где разгрузка и парковка',
+  'Стены: материал, перепады правилом 2 м — фото с правилом',
+  'Пол: стяжка, перепады по уровню, тёплый пол',
+  'Потолок: высота в 3 точках каждой комнаты',
+  'Окна и двери: размеры проёмов, что меняем',
+  'Электрика: щиток (фото), состояние проводки, пожелания по розеткам и свету',
+  'Сантехника: стояки (материал, фото), счётчики, краны на вводе',
+  'Отопление и вентиляция: радиаторы, трубы, вытяжки',
+  'Что демонтируем, что остаётся',
+  'Обмерил все помещения: длина, ширина, высота',
+  'Фото каждой комнаты: общий план из угла, 4 стены, пол, потолок',
+  'Видео-обход всей квартиры 1–2 минуты с комментарием',
+  '# В конце',
+  'Уточнил: уровень отделки, материалы, сроки, будут ли жить во время ремонта',
+  'Сказал клиенту, когда пришлём смету (до 24 часов)',
+  'Заполнил лист замера в приложении сразу на объекте'
+];
+var ZMINPH = 5;
+function zChk(){ var c = S.crm || {}; return (c.zchk && c.zchk.length) ? c.zchk : ZCHK0; }
+function zItems(){ return zChk().filter(function(x){ return !/^#/.test(x); }); }
+function zOf(t){ if (!t.zam) t.zam = { chk:{}, rooms:[], media:[] }; var z = t.zam; z.chk = z.chk || {}; z.rooms = z.rooms || []; z.media = z.media || []; return z; }
+function zDeal(t){ return t.did && byId(S.deals, t.did); }
+function zCl(t){ var d = zDeal(t), c = d ? client(d.cid) : null; return { name:(c && c.name) || t.cname || 'Клиент', phone:(c && c.phone) || t.cphone || '' }; }
+function zFold(t){ var d = zDeal(t), o = (d && d.oid && byId(S.objs, d.oid)) || (t.oid && byId(S.objs, t.oid)), c = zCl(t);
+  return o ? { oid:o.id, fold:'7 Замер ' + t.due } : { oid:'', fold:'Замеры/' + t.due + ' ' + c.name + (t.addr ? ', ' + t.addr : '') }; }
+function zCanEdit(t){ var m = me(); return m.role === 'owner' || m.role === 'admin' || !m.id || (t.team || [t.who]).indexOf(m.id) > -1 || t.by === m.id || (zDeal(t) && zDeal(t).mgr === m.id); }
+function zNum(v){ var n = parseFloat(String(v || '').replace(',', '.')); return isFinite(n) ? n : 0; }
+function zCalc(z){ var F = 0, W = 0; z.rooms.forEach(function(r){ var l = zNum(r.l), w = zNum(r.w), hh = zNum(r.h); F += l * w; W += 2 * (l + w) * hh; }); return { floor:Math.round(F * 10) / 10, walls:Math.round(W * 10) / 10 }; }
+function zMissing(t){ var z = zOf(t), L = [], miss = zItems().filter(function(x, i){ return !z.chk[i]; });
+  if (miss.length) L.push('чек-лист: не отмечено ' + miss.length + ' из ' + zItems().length);
+  if (!z.rooms.some(function(r){ return zNum(r.l) && zNum(r.w); })) L.push('обмер: нет ни одного помещения с длиной и шириной');
+  var ph = z.media.filter(function(m){ return m.k === 'p'; }).length, vd = z.media.filter(function(m){ return m.k === 'v'; }).length;
+  if (ph < ZMINPH) L.push('фото: ' + ph + ' из ' + ZMINPH + ' минимум');
+  if (!vd) L.push('видео-обход: не снят');
+  return L; }
+
+/* лист замера в HTML — уходит в архив на Яндекс Диск */
+function zHtml(t){ var z = zOf(t), c = zCl(t), k = zCalc(z), e = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(x){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[x]; }); };
+  var I = zItems(), rows = z.rooms.map(function(r){ var l = zNum(r.l), w = zNum(r.w), hh = zNum(r.h); return '<tr><td>' + e(r.n) + '</td><td>' + e(r.l) + '</td><td>' + e(r.w) + '</td><td>' + e(r.h) + '</td><td>' + (Math.round(l * w * 10) / 10) + '</td><td>' + (Math.round(2 * (l + w) * hh * 10) / 10) + '</td><td>' + e(r.note) + '</td></tr>'; }).join('');
+  return '<!doctype html><meta charset="utf-8"><title>Лист замера</title><style>body{font:14px Arial,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#1d2321}table{border-collapse:collapse;width:100%;margin:8px 0 16px}td,th{border:1px solid #d9dedc;padding:6px 8px;text-align:left}h1{font-size:20px}h2{font-size:16px;margin-top:22px}.mut{color:#6b7471}</style>' +
+    '<h1>Лист замера — ' + e(c.name) + '</h1><p>' + e(fdate(t.due)) + (t.time ? ' ' + e(t.time) : '') + ' · ' + e(t.addr || '') + '<br>Телефон: ' + e(c.phone) + '<br>Замер провёл: ' + e(crewName(z.by || t.who)) + (z.done ? ' · завершён ' + e(z.done.slice(0, 16).replace('T', ' ')) : '') + '</p>' +
+    '<h2>Объект</h2><table>' + [['Дом', z.house], ['Этаж / лифт', z.floor], ['Состояние', z.state], ['Площадь по документам, м²', z.area]].map(function(x){ return '<tr><th>' + x[0] + '</th><td>' + e(x[1]) + '</td></tr>'; }).join('') + '</table>' +
+    '<h2>Обмер помещений</h2><table><tr><th>Помещение</th><th>Длина, м</th><th>Ширина, м</th><th>Высота, м</th><th>Пол, м²</th><th>Стены, м²</th><th>Примечание</th></tr>' + rows + '<tr><th>Итого</th><td></td><td></td><td></td><th>' + k.floor + '</th><th>' + k.walls + '</th><td class="mut">стены без вычета проёмов</td></tr></table>' +
+    '<h2>Пожелания клиента</h2><table>' + [['Что хочет', z.wish], ['Уровень отделки и материалы', z.level], ['Бюджет', z.budget], ['Сроки', z.when], ['Дизайн-проект', z.design], ['Живут во время ремонта', z.live], ['Заметки прораба', z.notes]].map(function(x){ return '<tr><th>' + x[0] + '</th><td>' + e(x[1]).replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</table>' +
+    '<h2>Чек-лист</h2><p>' + I.map(function(x, i){ return (z.chk[i] ? '☑ ' : '☐ ') + e(x); }).join('<br>') + '</p><p class="mut">Фото: ' + z.media.filter(function(m){ return m.k === 'p'; }).length + ', видео: ' + z.media.filter(function(m){ return m.k === 'v'; }).length + ' — лежат в этой же папке.</p>'; }
+function zArch(t){ if (!SRV.on()) return; var F = zFold(t), id = 'zl' + t.id.replace(/[^\w-]/g, '').slice(-20);
+  fetch(SRV.url() + '/media/' + id + '?name=html&oid=' + encodeURIComponent(F.oid) + '&fold=' + encodeURIComponent(F.fold) + '&n=' + encodeURIComponent('Лист замера.html'), { method:'PUT', headers:{ Authorization:'Bearer ' + SRV.get().token, 'Content-Type':'text/html' }, body:zHtml(t) }).catch(function(){}); }
+
+/* ---------- страница выезда / лист замера ---------- */
+V.zamer = function(w, id){ var t = byId(S.tasks, id); if (!t){ title('Выезд'); w.appendChild(empty('Выезд не найден — возможно, его отменили.')); return; }
+  var z = zOf(t), c = zCl(t), d = zDeal(t), ed = zCanEdit(t) && !z.done, meas = t.type === 'measure', re = function(){ go('zamer', id); };
+  title((meas ? 'Замер' : visitName(t.type)) + ' — ' + c.name);
+  if (d && can('crm')) $('#barR').prepend(btn('', 'Заявка', 'lt', function(){ go('deal', d.id); }));
+  /* шапка: когда, куда, кому звонить */
+  var map = t.addr ? 'https://yandex.ru/maps/?text=' + encodeURIComponent(t.addr) : '';
+  w.appendChild(card(null, [h('div', { class:'zhd' }, [h('b', { text:fdate(t.due) + (t.time ? ' в ' + t.time : '') }), h('span', { class:'pill ' + (z.done || t.done ? 'g' : t.due < today() ? 'r' : 'y'), text:z.done || t.done ? 'проведён' : t.due < today() ? 'просрочен' : 'назначен' })]),
+    t.addr ? h('div', { class:'zln' }, [h('span', { text:t.addr }), h('a', { class:'btn lt xs', href:map, target:'_blank', rel:'noopener', text:'Маршрут' })]) : null,
+    c.phone ? h('div', { class:'zln' }, [h('span', { text:c.name + ', ' + c.phone }), h('a', { class:'btn lt xs', href:'tel:' + c.phone.replace(/[^\d+]/g, ''), text:'Позвонить' })]) : h('div', { class:'zln' }, [h('span', { text:c.name })]),
+    h('small', { class:'muted', text:'Едут: ' + (t.team || [t.who]).map(crewName).filter(Boolean).join(', ') + (t.by && crewName(t.by) ? ' · назначил ' + crewName(t.by) : '') }),
+    t.memo ? h('div', { class:'hint', text:'Важно: ' + t.memo }) : null]));
+  if (z.done) w.appendChild(h('div', { class:'hint b', text:'Замер завершён ' + fdate(z.done.slice(0, 10)) + ', ' + crewName(z.by) + '. Лист передан ответственному за смету' + (SRV.on() ? ' и сохранён на Яндекс Диске' : '') + '.' }));
+  if (!meas){ w.appendChild(card('Фото и видео', [zMedia(t, ed, re)]));
+    w.appendChild(card('Итог выезда', [area(z, 'notes', 'О чём договорились, что важно'), ed && !t.done ? h('div', { class:'row' }, [h('span', { class:'sp' }), btn('check', 'Выезд был', '', function(){ t.done = true; t.doneAt = today(); z.done = new Date().toISOString(); z.by = me().id || 'owner'; zNotify(t, 'Выезд состоялся'); save(); toast('Отмечено'); re(); })]) : null]));
+    if (!ed) zLock(w); return; }
+  /* 1. чек-лист */
+  var I = zItems(), n0 = I.filter(function(x, i){ return z.chk[i]; }).length, gi = -1;
+  var cl = h('div', { class:'zchk' }); zChk().forEach(function(x){ if (/^#/.test(x)){ cl.appendChild(h('div', { class:'zgr', text:x.replace(/^#\s*/, '') })); return; } gi++; var i = gi, cb = h('input', { type:'checkbox' }); cb.checked = !!z.chk[i];
+    cb.onchange = function(){ if (cb.checked) z.chk[i] = 1; else delete z.chk[i]; save(); var n = I.filter(function(y, j){ return z.chk[j]; }).length; cnt.textContent = n + ' из ' + I.length; lb.classList.toggle('on', cb.checked); };
+    var lb = h('label', { class:'zit' + (z.chk[i] ? ' on' : '') }, [cb, h('span', { text:x })]); cl.appendChild(lb); });
+  var cnt = h('span', { class:'muted', text:n0 + ' из ' + I.length });
+  w.appendChild(card(h('div', { class:'row' }, [h('h3', { text:'1. Чек-лист замера' }), h('span', { class:'sp' }), cnt]), [cl]));
+  /* 2. объект */
+  w.appendChild(card('2. Объект', [h('div', { class:'grid2' }, [field('Дом', inp(z, 'house', 'text', null, { placeholder:'Монолит, 2015, новостройка' })), field('Этаж, лифт', inp(z, 'floor', 'text', null, { placeholder:'7 из 16, грузовой есть' }))]),
+    h('div', { class:'grid2' }, [field('Состояние', inp(z, 'state', 'text', null, { placeholder:'Черновая / предчистовая / вторичка' })), field('Площадь по документам, м²', inp(z, 'area', 'text', null, { inputmode:'decimal', placeholder:'54' }))])]));
+  /* 3. обмер */
+  var rb = h('div', { class:'zrooms' }), tot = h('div', { class:'zsum' });
+  function rsum(){ var k = zCalc(z); tot.textContent = 'Итого: пол ' + String(k.floor).replace('.', ',') + ' м² · стены ' + String(k.walls).replace('.', ',') + ' м² (без вычета проёмов)'; }
+  function rdraw(){ rb.innerHTML = ''; z.rooms.forEach(function(r, i){ var dec = { inputmode:'decimal', placeholder:'0,0' };
+      rb.appendChild(h('div', { class:'zroom' }, [h('div', { class:'row' }, [inp(r, 'n', 'text', null, { placeholder:'Помещение' }), ed ? h('button', { class:'x', type:'button', text:'×', title:'Удалить', onclick:function(){ z.rooms.splice(i, 1); save(); rdraw(); } }) : null]),
+        h('div', { class:'grid3' }, [field('Длина, м', inp(r, 'l', 'text', rsum, dec)), field('Ширина, м', inp(r, 'w', 'text', rsum, dec)), field('Высота, м', inp(r, 'h', 'text', rsum, dec))]),
+        inp(r, 'note', 'text', null, { placeholder:'Окно 1,4×1,5; дверь 0,8; ниша; что демонтируем' })])); }); rsum(); }
+  rdraw();
+  var addR = h('div', { class:'chs' }, ['Комната', 'Кухня', 'Санузел', 'Ванная', 'Туалет', 'Коридор', 'Балкон', 'Другое'].map(function(n){ return h('button', { type:'button', class:'chip sm', text:'+ ' + n, onclick:function(){ var k = z.rooms.filter(function(r){ return (r.n || '').indexOf(n) === 0; }).length; z.rooms.push({ n:n === 'Другое' ? '' : n + (k && n === 'Комната' ? ' ' + (k + 1) : ''), l:'', w:'', h:'', note:'' }); save(); rdraw(); } }); }));
+  w.appendChild(card('3. Обмер помещений', [rb, ed ? addR : null, tot]));
+  /* 4. пожелания */
+  w.appendChild(card('4. Пожелания клиента', [field('Что хочет сделать', area(z, 'wish', 'Капремонт под ключ, перенос кухни, тёплый пол в санузле…')),
+    h('div', { class:'grid2' }, [field('Уровень отделки, материалы', inp(z, 'level', 'text', null, { placeholder:'Комфорт, плитка 60×120' })), field('Бюджет', inp(z, 'budget', 'text', null, { placeholder:'до 1,5 млн' }))]),
+    h('div', { class:'grid2' }, [field('Сроки', inp(z, 'when', 'text', null, { placeholder:'Начать в январе, закончить к маю' })), field('Дизайн-проект', inp(z, 'design', 'text', null, { placeholder:'Есть / делают / не нужен' }))]),
+    field('Живут во время ремонта', inp(z, 'live', 'text', null, { placeholder:'Нет / да, частично' })), field('Заметки прораба', area(z, 'notes', 'Что увидел: кривые стены, старые стояки, слабая проводка…'))]));
+  /* 5. фото и видео */
+  w.appendChild(card('5. Фото и видео — только камерой в приложении', [zMedia(t, ed, re)]));
+  /* завершить */
+  if (ed) w.appendChild(card(null, [h('small', { class:'muted', text:'После «Замер завершён» лист уйдёт ответственному за смету, заявка перейдёт на «Замер проведён», всё сохранится в папке на Яндекс Диске. Править лист потом может руководитель.' }),
+    h('div', { class:'row' }, [h('span', { class:'sp' }), btn('check', 'Замер завершён', '', function(){ var L = zMissing(t);
+      if (L.length){ var bx = dlg('Замер ещё не заполнен', [h('p', { text:'Чтобы смету посчитали без повторного выезда, не хватает:' }), h('ul', {}, L.map(function(x){ return h('li', { text:x }); })), h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Вернуться к листу', '', function(){ bx.remove(); })])]); return; }
+      if (upPending(z.media)) return toast('Дождитесь загрузки фото и видео: ' + upPending(z.media) + ' ещё загружается');
+      z.done = new Date().toISOString(); z.by = me().id || 'owner'; t.done = true; t.doneAt = today(); zNotify(t, 'Замер проведён, лист замера готов — посчитать смету'); save(); zArch(t); try { zSync(); } catch(e){} toast('Замер завершён, лист передан'); re(); })])]));
+  else zLock(w);
+  var lead = me().role === 'owner' || me().role === 'admin'; if (z.done && lead) w.appendChild(h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Открыть лист для правки', 'lt', function(){ delete z.done; t.done = false; save(); re(); })]));
+};
+function zLock(w){ $$('input, textarea', w).forEach(function(x){ x.disabled = true; }); }
+function zMedia(t, ed, re){ var z = zOf(t), c = zCl(t), F = zFold(t), ctx = { id:F.oid, fold:F.fold, nm:'замер_' + c.name + '_' + (t.addr || ''), head:(t.type === 'measure' ? 'Замер · ' : '') + c.name + (t.addr ? ', ' + t.addr : '') };
+  var ph = z.media.filter(function(m){ return m.k === 'p'; }).length, vd = z.media.length - ph;
+  return h('div', { class:'fmb camb' }, [ed ? h('div', { class:'row' }, [btn('cam', 'Снять фото', '', function(){ camOpen(z.media, function(){ save(); re(); }, 'p', ctx); }), btn('play', 'Снять видео', 'lt', function(){ camOpen(z.media, function(){ save(); re(); }, 'v', ctx); })]) : null,
+    h('small', { class:'muted', text:'Фото: ' + ph + (t.type === 'measure' ? ' (нужно не меньше ' + ZMINPH + ')' : '') + ', видео: ' + vd + '. Снимается только камерой в приложении — со временем и местом съёмки. Из галереи загрузить нельзя.' }),
+    z.media.length ? fThumbs(z.media) : null, z.media.length ? h('div', { class:'row' }, [btn('', 'Скачать всё', 'lt', function(){ mDownloadAll(z.media, F.oid); })]) : null]); }
+function zNotify(t, txt){ var d = zDeal(t), c = zCl(t), m = me(), to = [d && d.mgr, t.by].filter(function(x, i, a){ return x && x !== 'owner' && x !== m.id && a.indexOf(x) === i; });
+  FEED(); S.feed.unshift({ id:uid(), t:'alert', at:new Date().toISOString(), by:m.id || 'owner', to:to, oid:t.oid || '', title:txt + ' — ' + c.name, text:[t.addr, c.phone, 'Провёл: ' + crewName(m.id)].filter(Boolean).join(' · '), media:[], urg:1, cm:[], seen:{}, did:t.did || '', zam:t.id }); }
+
+/* у менеджера: заявка сама переходит на «Замер проведён» и получает задачу по смете */
+function zSync(){ if (!can('crm')) return; var n = 0;
+  S.tasks.forEach(function(t){ if (!t.visit || !t.zam || !t.zam.done || t.zam.ds) return; var d = zDeal(t); if (!d) return; t.zam.ds = 1; n++;
+    var N = pipeOf(d).stages.map(function(x){ return x.n; }), to = 'Замер проведён';
+    if (t.type === 'measure'){ d.ms = d.ms || {}; d.ms.zamer = d.ms.zamer || t.zam.done.slice(0, 10);
+      if (N.indexOf(to) > -1 && N.indexOf(d.stage) < N.indexOf(to) && d.stage !== 'Отказ'){ setStage(d, to); dealTask(d, 'Посчитать и отправить смету по замеру', dayAdd(1)); d.next = dayAdd(1); d.todo = 'Посчитать и отправить смету по замеру'; } }
+    logD(d, (t.type === 'measure' ? 'Замер проведён' : visitName(t.type) + ' — выезд был') + ' (' + crewName(t.zam.by) + '): ' + (t.type === 'measure' ? zCalc(t.zam).floor + ' м² пола, ' : '') + t.zam.media.length + ' фото/видео'); });
+  if (n) save(); }
+/* выезды без снимка клиента — дополнить, чтобы прораб без доступа к CRM видел имя и телефон */
+function zFill(){ if (!can('crm')) return; var n = 0; S.tasks.forEach(function(t){ if (!t.visit || t.cname) return; var d = zDeal(t); if (!d) return; var c = client(d.cid); t.cname = c.name || ''; t.cphone = c.phone || ''; n++; }); if (n) save(); }
+go = (function(f){ return function(v){ try { if (v === 'crm' || v === 'home' || v === 'deal' || v === 'myobjs') { zFill(); zSync(); } } catch(e){ console.warn(e); } return f.apply(this, arguments); }; })(go);
+
+/* «Мой день»: все мои выезды и замеры — список */
+V.myobjs = (function(f){ return function(w, id){ f.apply(this, arguments); var m = me(); id = id || m.id || ''; if (!id) return;
+  var T = S.tasks.filter(function(t){ return t.visit && ((t.team || [t.who]).indexOf(id) > -1) && (!t.done || (t.doneAt || '') >= dayAdd(-7)); }).sort(function(a, b){ return (a.due + (a.time || '')) < (b.due + (b.time || '')) ? -1 : 1; });
+  if (!T.length) return;
+  var c = card('Выезды и замеры', T.map(function(t){ var z = zOf(t), cl = zCl(t), late = !t.done && t.due < today();
+    return h('div', { class:'zrow' + (late ? ' late' : ''), onclick:function(){ go('zamer', t.id); } }, [h('div', {}, [h('b', { text:fdate(t.due) + (t.time ? ' ' + t.time : '') + ' · ' + visitName(t.type) }), h('small', { class:'muted', text:[cl.name, t.addr].filter(Boolean).join(' · ') })]),
+      h('span', { class:'pill ' + (t.done ? 'g' : late ? 'r' : 'y'), text:t.done ? 'проведён' : late ? 'просрочен' : (t.type === 'measure' && zItems().some(function(x, i){ return z.chk[i]; }) ? 'заполняется' : 'назначен') })]); }));
+  var first = $('.card', w); if (first) first.before(c); else w.appendChild(c); }; })(V.myobjs);
+
+/* в заявке: лист замера у каждого выезда */
+V.deal = (function(f){ return function(w, id){ f.apply(this, arguments); var d = byId(S.deals, id); if (!d) return;
+  var T = S.tasks.filter(function(t){ return t.visit && t.did === d.id; }); if (!T.length) return;
+  var c = card('Лист замера и выезды', T.map(function(t){ var z = zOf(t), k = zCalc(z);
+    return h('div', { class:'zrow', onclick:function(){ go('zamer', t.id); } }, [h('div', {}, [h('b', { text:visitName(t.type) + ' · ' + fdate(t.due) + (t.time ? ' ' + t.time : '') }),
+      h('small', { class:'muted', text:z.done ? 'Провёл ' + crewName(z.by) + (t.type === 'measure' ? ' · пол ' + String(k.floor).replace('.', ',') + ' м², стены ' + String(k.walls).replace('.', ',') + ' м²' : '') + ' · фото и видео: ' + z.media.length : 'Едут: ' + (t.team || [t.who]).map(crewName).join(', ') })]),
+      h('span', { class:'btn lt xs', text:z.done ? 'Открыть лист' : 'Открыть' })]); }));
+  var a = $$('.card', w).filter(function(x){ var t = $('h3', x); return t && t.textContent === 'Выезды'; })[0]; if (a) a.after(c); else { var first = $('.card', w); if (first) first.after(c); else w.appendChild(c); } }; })(V.deal);
+
+/* настройки: свой чек-лист замера */
+V.crmset = (function(f){ return function(w, tab){ f.apply(this, arguments); if (tab !== 'lists') return; var c = crmCfg(), t = h('textarea', { rows:'14' }); t.value = zChk().join('\n');
+  t.onchange = function(){ c.zchk = t.value.split('\n').map(function(v){ return v.trim(); }).filter(Boolean); save(); toast('Сохранено'); };
+  w.appendChild(card('Чек-лист замера', [h('small', { class:'muted', text:'По одному пункту в строке. Строка с # в начале — заголовок группы. Прораб или менеджер отмечает пункты на замере; пока всё не отмечено, замер не завершить.' }), t,
+    h('div', { class:'row' }, [h('span', { class:'sp' }), btn('', 'Вернуть стандартный', 'lt', function(){ delete c.zchk; save(); go('crmset', 'lists'); })])])); }; })(V.crmset);
 
 /* ================= ТЕЛЕФОН: таблицы карточками, подписи к ячейкам ================= */
 var MOB = { q:0 };

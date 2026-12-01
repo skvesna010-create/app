@@ -1041,3 +1041,22 @@ a.btn.big{display:inline-flex;align-items:center;gap:8px;padding:13px 18px;font-
 .cviews .btn .bdg{background:var(--red);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:4px}
 .dupg{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
 .spend{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:flex;flex-direction:column;gap:10px}.spend .row{gap:10px;align-items:center}.spend input[type=month]{width:auto}
+/* лист замера */
+.zhd{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:6px}
+.zln{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line,#e3e6e5)}
+.zln span{min-width:0;overflow-wrap:anywhere}
+.zchk{display:flex;flex-direction:column}
+.zgr{font-weight:600;font-size:13px;color:var(--mut,#6b7471);text-transform:uppercase;letter-spacing:.03em;margin:12px 0 4px}
+.zit{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line,#e3e6e5);cursor:pointer;line-height:1.4}
+.zit input{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:#00B47E}
+.zit.on span{color:var(--mut,#6b7471)}
+.zrooms{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.zroom{border:1px solid var(--line,#e3e6e5);border-radius:8px;padding:10px}
+.zroom>.row input{flex:1;font-weight:600}
+.zroom .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.zsum{margin-top:10px;font-weight:600}
+.zrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#e3e6e5);cursor:pointer}
+.zrow:last-child{border-bottom:0}
+.zrow>div{display:flex;flex-direction:column;min-width:0}
+.zrow.late b{color:#D64545}
+@media (max-width:640px){.zroom .grid3{gap:6px}.zroom .grid3 .fl{font-size:12px}}
