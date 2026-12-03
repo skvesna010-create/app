@@ -3004,7 +3004,7 @@ function packItems(k){ var P = allPacks()[k] || []; return P.map(function(x){ re
 function packApply(r, k){ var n = 0; packItems(k).forEach(function(it){ var w = S.cat.works.filter(function(x){ return x.name === it.n; })[0]; if (!w || r.lines.some(function(l){ return l.wid === w.id; })) return; var ln = lineFrom(w); if (!w.geo && it.q) ln.qty = +it.q; r.lines.push(ln); n++; }); return n; }
 function addPack(r, k){ toast('Добавлено работ: ' + packApply(r, k)); }
 function allPacks(){ if (!S.packsInit){ S.packs = S.packs || {}; Object.keys(D.packs).forEach(function(k){ if (!S.packs[k]) S.packs[k] = D.packs[k].map(function(n){ return { n:n }; }); }); S.packsInit = 1; } return S.packs; }
-function dlg(titleText, kids, wide){ var box = h('div', { class:'dlg' }), c = card(h('h3', {}, [titleText, h('span', { class:'sp' }), h('button', { class:'x', text:'×', onclick:function(){ box.remove(); } })]), kids, wide ? 'wide' : ''); box.appendChild(c); box.onclick = function(e){ if (e.target === box) box.remove(); }; document.body.appendChild(box); return box; }
+function dlg(titleText, kids, wide){ var box = h('div', { class:'dlg' }), c = card(h('h3', {}, [titleText, h('span', { class:'sp' }), h('button', { class:'x', text:'×', title:'Закрыть', onclick:function(){ box.remove(); } })]), kids, wide ? 'wide' : ''); box.appendChild(c); box.onclick = function(e){ if (e.target === box) dlgTryClose(box); }; document.body.appendChild(box); return box; }
 function packPicker(r, after, o){
   var P = allPacks(), list = h('div', { class:'col' }), f = { all:false };
   Object.keys(P).forEach(function(k){ var it = packItems(k); list.appendChild(h('button', { class:'pk', onclick:function(){ var n = 0; if (f.all && o) o.rooms.forEach(function(rr){ n += packApply(rr, k); }); else n = packApply(r, k); box.remove(); after(); toast('Добавлено работ: ' + n); } }, [h('b', { text:k + ' · ' + it.length + ' работ' }), h('small', { text:it.slice(0, 6).map(function(x){ return x.n + (x.q ? ' (' + x.q + ')' : ''); }).join(', ') + (it.length > 6 ? '…' : '') })])); });
@@ -5323,8 +5323,8 @@ function smStatus(o){ if (!isDraft(o)) return null; var sent = o.status === 'О�
     : [btn('link', 'Отправить клиенту', '', function(){ send(this); }), btn('check', 'Уже отправил сам', 'lt', function(){ sentLink(o, o.lastLink || ''); logA('№' + o.num + ': смета отправлена клиенту'); go('obj', o.id); }), btn('check', 'Клиент согласовал', 'lt', function(){ if (!confirm('Отметить смету на ' + rub(C.total) + ' согласованной? Объект перейдёт в работу.')) return; approve(o, 'отмечено вручную'); go('obj', o.id); })];
   return h('div', { class:'smst2 ' + (sent ? 'sent' : 'draft') }, [h('div', { class:'smst2-s' }, [h('span', { class:'smst2-d' }), h('div', {}, [h('b', { text:sent ? 'Смета у клиента — ждём согласования' : 'Черновик — клиент смету ещё не видел' }), h('small', { text:sent ? 'Когда клиент согласует в кабинете, статус поменяется сам. Если согласовал по телефону — отметьте вручную.' : 'Проверьте смету и отправьте клиенту ссылку на кабинет: там смета, этапы и кнопка «Согласовать».' })])]), h('div', { class:'row' }, acts)]); }
 /* ---------- поиск по всей программе: Ctrl+K ---------- */
-function gsItems(q){ var t = smNorm(q).trim(); if (!t) return []; var dg = t.replace(/\D/g, ''), out = [];
-  function hit(s){ s = smNorm(s); return t.split(/\s+/).every(function(x){ return s.indexOf(x) > -1; }) || (dg.length > 3 && String(s).replace(/\D/g, '').indexOf(dg) > -1); }
+function gsItems(q){ var t = smNorm(q).trim(); if (!t) return []; var out = [];
+  function hit(s){ return CRM.hayMatch(s, q); }
   (S.objs || []).forEach(function(o){ var c = client(o.cid); if (hit('№' + o.num + ' ' + o.num + ' ' + o.name + ' ' + (o.addr || '') + ' ' + (c.name || '') + ' ' + (c.phone || ''))) out.push({ g:'Объекты', ic:'home', t:'№' + o.num + ' · ' + o.name, s:[c.name, o.status].filter(Boolean).join(' · '), go:['obj', o.id] }); });
   (S.deals || []).forEach(function(d){ var c = client(d.cid); if (hit((c.name || '') + ' ' + (c.phone || '') + ' ' + (d.what || '') + ' ' + (d.src || ''))) out.push({ g:'Заявки', ic:'funnel', t:(c.name || 'Без имени') + (d.what ? ' · ' + d.what : ''), s:[d.stage, d.src].filter(Boolean).join(' · '), go:['deal', d.id] }); });
   (S.clients || []).forEach(function(c){ if (hit((c.name || '') + ' ' + (c.phone || '') + ' ' + (c.addr || '') + ' ' + (c.email || ''))) out.push({ g:'Клиенты', ic:'phone', t:c.name || 'Без имени', s:[c.phone, c.addr].filter(Boolean).join(' · '), go:['client', c.id] }); });
@@ -7637,7 +7637,7 @@ V.order = function(w, id){
   var curLbl = (OS.steps.filter(function(s){ return s.state === 'cur'; })[0] || {}).label || '';
   w.appendChild(h('div', { class:'card' }, [
     h('div', { class:'cpath' + (OS.lost ? ' lost' : '') }, OS.steps.map(function(s, i){
-      return h('div', { class:'cpst' + (s.state === 'done' ? ' done' : s.state === 'cur' ? ' cur' : ''), style:'cursor:pointer', title:'Открыть: ' + s.label, onclick:function(){ if (s.arg) go(s.view, s.arg); } }, [h('i', { text:s.state === 'done' ? '✓' : String(i + 1) }), h('span', { text:s.label })]); })),
+      return h('button', { type:'button', class:'cpst' + (s.state === 'done' ? ' done' : s.state === 'cur' ? ' cur' : ''), title:'Открыть: ' + s.label, onclick:function(){ if (s.arg) go(s.view, s.arg); } }, [h('i', { text:s.state === 'done' ? '✓' : String(i + 1) }), h('span', { text:s.label })]); })),
     h('small', { class:'muted', text:(OS.lost ? 'Заявка закрыта — этапы остановились. ' : curLbl ? 'Текущий этап: «' + curLbl + '» — нажмите на шаг, чтобы перейти к работе. ' : 'Все этапы пройдены. ') + 'Заявка на этапе «' + d.stage + '» уже ' + daysOn(d) + ' дн.' })]));
   var g = h('div', { class:'grid2' });
   /* клиент и ответственный */
@@ -7690,6 +7690,27 @@ OTF.smeta = (function(f){ return function(w, o, t, r){ f.apply(this, arguments);
 OTF.docs = (function(f){ return function(w, o){ f.apply(this, arguments); if (!o) return;
   if ((o.cdocs || []).some(function(x){ return x.kind === 'contract'; }) || o.contractAt){ var d = dealOfObj(o);
     w.appendChild(card('Договор → дальше', [h('div', { class:'row' }, [btn('coin', 'Оплаты и этапы работ', 'lt', function(){ go('obj', o.id + '|money'); }), d ? btn('layers', 'Заказ целиком', 'lt', function(){ go('order', d.id); }) : null])])); } }; })(OTF.docs);
+
+/* ================= UX: окна без потери данных, клавиатура, восстановление позиции, индикатор связи ================= */
+/* закрытие окна с защитой введённого текста: Esc и клик по фону спрашивают, если что-то ввели (поиск не считается) */
+function dlgTryClose(box){ if (!box) return; if (box.dataset.dirty === '1' && !confirm('Закрыть окно? Введённый текст не сохранится.')) return; box.remove(); }
+document.addEventListener('input', function(e){ var t = e.target; if (!t || !t.closest || t.tagName === 'SELECT') return; if (t.type === 'search' || /^(checkbox|radio|file|button)$/.test(t.type || '')) return; var d = t.closest('.dlg'); if (d) d.dataset.dirty = '1'; }, true);
+document.addEventListener('keydown', function(e){ if (e.key !== 'Escape') return;
+  var ds = $$('.dlg'); if (ds.length){ var top = ds[ds.length - 1]; if (!top.classList.contains('gsd')){ e.preventDefault(); dlgTryClose(top); } return; }
+  if (document.body.classList.contains('nav')) document.body.classList.remove('nav'); });
+/* возврат в список или канбан — на то же место: прокрутка каждого экрана запоминается */
+var SCROLLS = {}, SCROLLS_N = 0;
+go = (function(g){ return function(v, a){ var pk = view + '|' + (arg == null ? '' : arg), kb = $('#view .kbx');
+  if (++SCROLLS_N > 60){ SCROLLS = {}; SCROLLS_N = 1; } SCROLLS[pk] = { y:window.scrollY || 0, x:kb ? kb.scrollLeft : 0 };
+  var r = g.apply(this, arguments), s = SCROLLS[view + '|' + (arg == null ? '' : arg)];
+  if (s){ window.scrollTo(0, s.y); var kb2 = $('#view .kbx'); if (kb2 && s.x) kb2.scrollLeft = s.x; }
+  return r; }; })(go);
+/* связь: видно, когда данные пока не уходят на сервер */
+function netStatus(){ var sv = $('#saved'); if (!sv) return; if (!navigator.onLine){ sv.textContent = 'Нет связи — сохраним на сервере при подключении'; sv.classList.add('off'); } else sv.classList.remove('off'); }
+addEventListener('offline', netStatus);
+addEventListener('online', function(){ netStatus(); var sv = $('#saved'); if (sv) sv.textContent = 'Связь восстановлена — синхронизирую…'; });
+save = (function(s){ return function(){ s.apply(this, arguments); if (!navigator.onLine) netStatus(); }; })(save);
+netStatus();
 
 /* ================= запуск ================= */
 renderNav();

@@ -21,6 +21,15 @@
   }
   function searchClients(clients, q){ return (clients || []).filter(function(c){ return clientMatch(c, q); }); }
 
+  /* совпадение произвольной строки с запросом: все слова запроса подстрокой ИЛИ телефон по цифрам
+     (с нормализацией 8→7, чтобы «8 900…» находило «+7 900…» и наоборот) */
+  function hayMatch(hay, q){
+    var t = normTxt(q).trim(); if (!t) return false;
+    var hs = normTxt(hay);
+    if (t.split(/\s+/).every(function(x){ return hs.indexOf(x) > -1; })) return true;
+    var dg = digits(q); return dg.length > 3 && digits(hay).indexOf(dg) > -1;
+  }
+
   /* ---------- дубли (только обнаружение, ничего не объединяет и не удаляет) ---------- */
   function dupGroups(clients){
     var G = {}, order = [];
@@ -153,7 +162,7 @@
     return A;
   }
 
-  return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients,
+  return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
     dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
     findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders };
 });

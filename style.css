@@ -1169,3 +1169,9 @@ html.dark .dmn img{filter:invert(1) hue-rotate(180deg)}
 .tclvl{width:60px;height:6px;border-radius:3px;background:#E6EAE8;overflow:hidden;margin-left:4px}.tclvl i{display:block;height:100%;width:0;background:var(--g);transition:width .1s}
 .tcrec small{margin-right:6px}
 .tceg{align-content:start;grid-auto-rows:44px}
+
+/* клавиатура и доступность: видимый фокус, шаги заказа как кнопки, индикатор связи */
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.cpath button.cpst{border:0;font:inherit;cursor:pointer;text-align:left}
+.cpath button.cpst:hover{filter:brightness(.97)}
+.sv.off{color:var(--red)}
