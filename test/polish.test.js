@@ -1,0 +1,42 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'polish.css'), 'utf8');
+const js = fs.readFileSync(path.join(root, 'polish.js'), 'utf8');
+
+test('polish loads after the design system and CRM', () => {
+  assert.ok(html.indexOf('href="polish.css?') > html.indexOf('href="style.css?'));
+  assert.ok(html.indexOf('src="polish.js?') > html.indexOf('src="app.js?'));
+  assert.ok(html.includes('class="app"') && html.includes('id="view"') && html.includes('id="side"'));
+});
+
+test('all versioned CRM resources use one cache version', () => {
+  const versions = [...html.matchAll(/(?:src|href)="(?:app|crm|style|polish)\.(?:js|css)\?v=([a-z0-9]+)"/g)].map(m => m[1]);
+  assert.equal(versions.length, 5);
+  assert.equal(new Set(versions).size, 1);
+});
+
+test('real CRM containers shrink and long content wraps', () => {
+  assert.match(css, /\.dlay[\s\S]*?min-width:0/);
+  assert.match(css, /\.cli b[\s\S]*?overflow-wrap:anywhere/);
+  assert.match(css, /\.tw\{[^}]*overflow-x:auto/);
+  assert.match(css, /font-variant-numeric:tabular-nums/);
+  assert.match(css, /\.kpi b\{font-size:20px/);
+});
+
+test('narrow layouts keep cards and dialogs inside the viewport', () => {
+  assert.ok(css.includes('@media (max-width:640px)'));
+  assert.ok(css.includes('@media (max-width:380px)'));
+  assert.match(css, /100dvh/);
+  assert.match(css, /\.docg,\.cgrid,\.rbg\{grid-template-columns:minmax\(0,1fr\)\}/);
+});
+
+test('ruble formatting is nonbreaking and observes dynamic CRM screens', () => {
+  assert.match(js, /replace\(\/ \+\(\?=₽\)\/g, '\\u00A0'\)/);
+  assert.match(js, /new MutationObserver/);
+  assert.match(js, /childList:true, subtree:true/);
+});
