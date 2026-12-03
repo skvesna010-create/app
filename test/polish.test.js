@@ -55,3 +55,9 @@ test('long titles, client contacts and task metadata stay fully visible', () => 
   assert.match(css, /#ttl\{[^}]*display:block[^}]*white-space:normal[^}]*overflow:visible[^}]*-webkit-line-clamp:unset/);
   assert.match(css, /\.chead \.grow small,\.cli \.grow small,\.task \.grow small,\.att \.grow small\{[^}]*white-space:normal[^}]*overflow:visible[^}]*text-overflow:clip/);
 });
+
+test('desktop sidebar stays fixed and keeps its own vertical scroll', () => {
+  assert.match(css, /@media \(min-width:861px\)\{[\s\S]*?\.side\{[^}]*position:fixed[^}]*overflow-y:auto/);
+  assert.match(css, /@media \(min-width:861px\)\{[\s\S]*?\.main\{grid-column:2\}/);
+  assert.match(css, /html\.navmini \.side\{width:68px\}/);
+});
