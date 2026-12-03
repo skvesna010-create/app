@@ -15,8 +15,8 @@ test('polish loads after the design system and CRM', () => {
 });
 
 test('all versioned CRM resources use one cache version', () => {
-  const versions = [...html.matchAll(/(?:src|href)="(?:app|crm|style|polish)\.(?:js|css)\?v=([a-z0-9]+)"/g)].map(m => m[1]);
-  assert.equal(versions.length, 5);
+  const versions = [...html.matchAll(/(?:src|href)="(?:app|crm|style|polish|objects-pro|estimate-pro|intake)\.(?:js|css)\?v=([a-z0-9]+)"/g)].map(m => m[1]);
+  assert.equal(versions.length, 8);
   assert.equal(new Set(versions).size, 1);
 });
 
@@ -36,7 +36,7 @@ test('narrow layouts keep cards and dialogs inside the viewport', () => {
 });
 
 test('ruble formatting is nonbreaking and observes dynamic CRM screens', () => {
-  assert.match(js, /replace\(\/ \+\(\?=₽\)\/g, '\\u00A0'\)/);
+  assert.match(js, /replace\(\/ \(\?=₽\)\/g, '\\u00A0'\)/);
   assert.match(js, /new MutationObserver/);
   assert.match(js, /childList:true, subtree:true/);
 });
@@ -74,4 +74,21 @@ test('objects workspace loads before the isolated CRM startup', () => {
   assert.match(css, /\.objkpis\{/);
   assert.match(css, /\.smfind\{/);
   assert.match(css, /\.smquick\{/);
+});
+
+
+test('estimate Pro loads after objects and before isolated startup', () => {
+  assert.ok(html.indexOf('src="estimate-pro.js?') > html.indexOf('src="objects-pro.js?'));
+  assert.ok(html.indexOf('src="estimate-pro.js?') < html.indexOf('src="intake.js?'));
+  const estimate = fs.readFileSync(path.join(root, 'estimate-pro.js'), 'utf8');
+  assert.match(estimate, /window\.DPRO_PATCHES/);
+  assert.match(estimate, /start: '\/\* ================= запуск ================='/);
+  assert.match(estimate, /function estWorkPicker\(/);
+  assert.match(estimate, /function estSectionsDlg\(/);
+  assert.match(estimate, /function estCustomWorkDlg\(/);
+  assert.match(estimate, /xlsClient = function/);
+  assert.match(estimate, /x\.smSections = o\.smSections/);
+  assert.match(css, /\.estsections\{/);
+  assert.match(css, /\.est-pick-target\{/);
+  assert.match(css, /\.est-line-sec\{/);
 });
