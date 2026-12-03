@@ -36,7 +36,7 @@ test('narrow layouts keep cards and dialogs inside the viewport', () => {
 });
 
 test('ruble formatting is nonbreaking and observes dynamic CRM screens', () => {
-  assert.match(js, /replace\(\/ \(\?=₽\)\/g, '\\u00A0'\)/);
+  assert.match(js, /replace\(\/ \+\(\?=₽\)\/g, '\\u00A0'\)/);
   assert.match(js, /new MutationObserver/);
   assert.match(js, /childList:true, subtree:true/);
 });
