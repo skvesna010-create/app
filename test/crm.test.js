@@ -248,7 +248,7 @@ test('разделы сметы: старые строки группируют�
     ['cat:Электрика', 'Электрика', 1, 0],
     ['other', 'Прочее', 1, 0]
   ]);
-  assert.deepEqual(sections[0].items, [{ roomId:'r1', lineId:'l1' }]);
+  assert.deepStrictEqual(sections[0].items, [{ roomId:'r1', lineId:'l1' }]);
   assert.equal(rooms[0].lines[0].secId, undefined);
 });
 
