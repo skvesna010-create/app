@@ -129,6 +129,19 @@ textarea{resize:vertical}
   .msteps{grid-template-columns:minmax(0,1fr)}
   .pcall a.btn{font-size:14px}
 }
+
+/* Длинные ФИО, названия объектов, адреса и сроки видны полностью. */
+#ttl{
+  display:block;flex:1 1 200px;white-space:normal;overflow:visible;text-overflow:clip;
+  -webkit-line-clamp:unset;-webkit-box-orient:initial;overflow-wrap:anywhere;line-height:1.25;
+}
+.chead .grow small,.cli .grow small,.task .grow small,.att .grow small{
+  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.4;
+}
+@media (max-width:640px){
+  #ttl{flex-basis:180px}
+  .chead .grow{flex:1 1 180px}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
