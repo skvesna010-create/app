@@ -40,3 +40,13 @@ test('ruble formatting is nonbreaking and observes dynamic CRM screens', () => {
   assert.match(js, /new MutationObserver/);
   assert.match(js, /childList:true, subtree:true/);
 });
+
+test('deal panel keeps the phone, stages and customer path readable', () => {
+  assert.match(css, /\.pcall a\.btn\{[^}]*white-space:nowrap/);
+  assert.match(css, /\.pcall\{display:grid/);
+  assert.match(css, /\.stbar\.sm\{display:grid/);
+  assert.match(css, /\.stbar\.sm button\{[^}]*white-space:normal/);
+  assert.match(css, /\.msteps\{display:grid[^}]*overflow:visible/);
+  assert.match(css, /\.mst\{min-width:0/);
+  assert.match(css, /\.peek \.pb\{overflow-x:hidden/);
+});
