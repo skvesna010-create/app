@@ -2812,7 +2812,7 @@ function fillT(t, d){ var c = client(d.cid), mg = d.mgr ? byId(S.crew, d.mgr) : 
 var CH = [['max', 'MAX'], ['wa', 'WhatsApp'], ['tg', 'Telegram'], ['vk', 'ВКонтакте'], ['ig', 'Instagram'], ['sms', 'СМС']];
 function chName(k){ var x = CH.filter(function(c){ return c[0] === k; })[0]; return x ? x[1] : 'MAX'; }
 function chOf(c){ return c.ch || S.set.defCh || 'max'; }
-function digits(p){ return String(p || '').replace(/\D/g, '').replace(/^8/, '7'); }
+function digits(p){ return CRM.digits(p); }
 function handle(v){ return String(v || '').trim().replace(/^@/, '').replace(/^https?:\/\/[^\/]+\//, ''); }
 function waUrl(phone, text){ return 'https://wa.me/' + digits(phone) + (text ? '?text=' + encodeURIComponent(text) : ''); }
 function sendMsg(c, text, ch){ ch = ch || chOf(c); var url = '', note = '';
@@ -2830,6 +2830,7 @@ function chFields(c){ var k = chOf(c); if (k === 'max') return field('Ссылк
   if (k === 'tg') return field('Telegram: @ник', inp(c, 'tg')); if (k === 'vk') return field('ВКонтакте: id или ник', inp(c, 'vk')); if (k === 'ig') return field('Instagram: @ник', inp(c, 'ig')); return h('span'); }
 
 function logD(d, t){ (d.hist = d.hist || []).unshift({ at:new Date().toISOString(), t:t }); d.hist = d.hist.slice(0, 100); save(); }
+function logC(c, t){ (c.hist = c.hist || []).unshift({ at:new Date().toISOString(), t:t }); c.hist = c.hist.slice(0, 100); save(); }
 function newClient(name, phone){ var c = { id:uid(), name:name || 'Новый клиент', phone:phone || '', email:'', addr:'', note:'', at:today(), kind:'fl' }; S.clients.unshift(c); return c; }
 function newDeal(){ var c = newClient(); var mg = S.crew.filter(function(x){ return x.role === 'Менеджер' && !x.to; })[0]; var d = { id:uid(), cid:c.id, stage:'Новая', src:'Сайт', camp:'', sum:'', what:'', area:'', next:today(), todo:'Перезвонить', notes:'', at:today(), ts:Date.now(), mgr:mg ? mg.id : '', maxSt:0, tasks:[] }; S.deals.unshift(d); logA('Новая заявка'); save(); go('deal', d.id); }
 function schedFollow(d){ d.tasks = d.tasks || []; if (d.tasks.some(function(t){ return t.auto && !t.done; })) return; lines3('followups').forEach(function(p){ if (!+p[0]) return; d.tasks.push({ id:uid(), due:new Date(Date.now() + (+p[0]) * 864e5).toISOString().slice(0, 10), title:p[1], text:p[2] || '', auto:true, done:false }); }); }
@@ -3361,9 +3362,9 @@ function entCard(e, i){
     rows.forEach(function(x){ box.appendChild(x); }); }
   draw(); return card(h('h3', {}, [h('span', { class:'st st' + (e.kind === 'ooo' ? 3 : e.kind === 'ip' ? 1 : 2), text:EK[e.kind] }), e.full || 'Без названия']), [box], isDef ? 'hl' : '');
 }
-function clientFields(c, after){ var box = h('div');
+function clientFields(c, after){ var box = h('div'), dupWarned = '';
   function draw(){ box.innerHTML = ''; var k = c.kind || 'fl';
-    box.appendChild(h('div', { class:'grid3' }, [field('Тип заказчика', sel(c, 'kind', [['fl', 'Физическое лицо'], ['ooo', 'Организация (ООО, АО)'], ['ip', 'Индивидуальный предприниматель']], function(){ draw(); if (after) after(); })), field(k === 'fl' ? 'ФИО' : 'Контактное лицо', inp(c, 'name')), field('Телефон', inp(c, 'phone', 'tel'))]));
+    box.appendChild(h('div', { class:'grid3' }, [field('Тип заказчика', sel(c, 'kind', [['fl', 'Физическое лицо'], ['ooo', 'Организация (ООО, АО)'], ['ip', 'Индивидуальный предприниматель']], function(){ draw(); if (after) after(); })), field(k === 'fl' ? 'ФИО' : 'Контактное лицо', inp(c, 'name')), field('Телефон', inp(c, 'phone', 'tel', function(){ var d = dupOf(c); if (d.length && dupWarned !== d[0].id){ dupWarned = d[0].id; toast('Внимание: такой телефон уже у клиента «' + (d[0].name || 'Без имени') + '» — возможно, это дубль'); } }))]));
     box.appendChild(h('div', { class:'grid2' }, [fieldD('Где удобно общаться', chPicker(c, draw)), chFields(c)]));
     if (k === 'fl') box.appendChild(h('div', { class:'grid3' }, [field('Паспорт (серия, номер)', inp(c, 'pass')), field('Кем и когда выдан', inp(c, 'passBy')), field('Адрес регистрации', inp(c, 'reg'))]));
     else { box.appendChild(h('div', { class:'grid3' }, [field(k === 'ooo' ? 'Полное название' : 'ФИО предпринимателя', inp(c, 'org', 'text', null, { placeholder:k === 'ooo' ? 'ООО «Ромашка»' : 'Петров Пётр Петрович' })), field('ИНН', inp(c, 'inn')), field(k === 'ooo' ? 'ОГРН' : 'ОГРНИП', inp(c, 'ogrn'))]));
@@ -3992,7 +3993,7 @@ function lvl(k){ var m = me(); if (m.role === 'owner') return PERMS.filter(funct
 function can(k){ return !!lvl(k); }
 function mine(o){ var m = me(); if (!m.id) return true; return ['manager', 'prorab', 'designer'].some(function(k){ return o[k] === m.id; }) || (o.rooms || []).some(function(r){ return (r.lines || []).some(function(l){ return l.who === m.id; }); }); }
 function seeObj(o){ var l = lvl('objs'); return l === 'all' || l === true || (l === 'own' && mine(o)); }
-function seeDeal(d){ var l = lvl('crm'), m = me(); if (l === 'all' || l === true) return true; if (l !== 'own') return false; var o = d.oid && byId(S.objs, d.oid); return d.mgr === m.id || (o && mine(o)); }
+function seeDeal(d){ var l = lvl('crm'), m = me(), o = d.oid && byId(S.objs, d.oid); return CRM.seeDeal(l, m.id, d, o || null, o ? mine(o) : false); }
 var VPERM = { crm:'crm', deal:'crm', clients:'crm', client:'crm', stats:'stats', objs:'objs', obj:'objs', crew:'crew', person:'crew', money:'money', salary:'salary', emp:'salary', stock:'stock', cat:'cat', company:'company', data:'company', access:'access', inbox:'chat' };
 /* обёртки: навигация, переходы, списки по зоне ответственности */
 var go0 = go;
@@ -4585,7 +4586,7 @@ function pipeOf(d){ var c = crmCfg(); return c.pipes.filter(function(p){ return 
 function stOf(d, name){ return pipeOf(d).stages.filter(function(s){ return s.n === (name || d.stage); })[0] || { n:d.stage, c:'#8B95A1', k:'' }; }
 function openTasks(d){ return (d.tasks || []).filter(function(t){ return !t.done; }).concat(S.tasks.filter(function(t){ return t.did === d.id && !t.done; })); }
 function noNext(d){ var k = stOf(d).k; return !k && !openTasks(d).length; }
-function dupOf(c){ var p = digits(c.phone); if (p.length < 10) return []; return S.clients.filter(function(x){ return x.id !== c.id && digits(x.phone) === p; }); }
+function dupOf(c){ var k = CRM.phoneKey(c.phone); if (!k) return []; return S.clients.filter(function(x){ return x.id !== c.id && CRM.phoneKey(x.phone) === k; }); }
 /* смена этапа: автоматизация и итоги по типу этапа */
 var setStage0 = setStage;
 setStage = function(d, st, reason){ var old = d.stage, sto = stOf(d, st); if (old === st) return;
@@ -4615,15 +4616,15 @@ V.crm = function(w, a){ var cfg = crmCfg(), u = uiGet(), F = Object.assign({ q:'
   title('Заявки'); var bar = $('#barR');
   bar.appendChild(btn('upload', 'Импорт', 'lt', importDlg)); bar.appendChild(btn('xls', 'Экспорт', 'lt', function(){ exportDeals(list()); })); if (m.role === 'owner' || m.role === 'admin' || can('company')) bar.appendChild(btn('gear', 'Настройки', 'lt', function(){ go('crmset'); })); bar.appendChild(btn('plus', 'Новая заявка', '', function(){ newDeal(); var d = S.deals[0]; if (d && !d.pipe) { d.pipe = pipe.id; d.stage = pipe.stages[0].n; save(); } }));
   function setF(k, v){ F[k] = v; uiSet('crmF', F); go('crm'); }
-  function list(){ var q = F.q.toLowerCase().trim(), dq = digits(F.q), from = F.per ? new Date(Date.now() - (+F.per) * 864e5).toISOString().slice(0, 10) : '';
+  function list(){ var q = F.q.toLowerCase().trim(), from = F.per ? new Date(Date.now() - (+F.per) * 864e5).toISOString().slice(0, 10) : '';
     return S.deals.filter(function(d){ if ((d.pipe || 'main') !== pipe.id) return false; var c = client(d.cid);
-      if (q && !((c.name || '').toLowerCase().indexOf(q) > -1 || (dq.length > 3 && digits(c.phone).indexOf(dq) > -1) || (d.what || '').toLowerCase().indexOf(q) > -1)) return false;
+      if (q && !((d.what || '').toLowerCase().indexOf(q) > -1 || CRM.clientMatch(c, q))) return false;
       if (F.mgr && (F.mgr === '-' ? d.mgr : d.mgr !== F.mgr)) return false; if (F.src && d.src !== F.src) return false; if (F.tag && (d.tags || []).indexOf(F.tag) < 0) return false; if (from && (d.at || '') < from) return false;
       if (F.only === 'late' && !openTasks(d).some(function(t){ return t.due < today(); })) return false; if (F.only === 'nonext' && !noNext(d)) return false; if (F.only === 'mine' && d.mgr !== m.id) return false; if (F.only === 'junk' ? !d.junk : d.junk) return false; if (F.only === 'nojob' && d.next) return false; return true; }); }
   var L = list(), won = L.filter(function(d){ return stOf(d).k === 'won'; }), act = L.filter(function(d){ return !stOf(d).k; });
   w.appendChild(h('div', { class:'grid4' }, [kpi(String(act.length), 'в работе · ' + rub(act.reduce(function(s, d){ return s + (+d.sum || 0); }, 0))), kpi(String(won.length), 'договоров · ' + rub(won.reduce(function(s, d){ return s + (+d.sum || 0); }, 0)), 'g'), kpi(L.length ? Math.round(won.length / L.length * 100) + '%' : '—', 'конверсия в договор'), kpi(String(act.filter(noNext).length), 'без следующего шага', act.filter(noNext).length ? 'r' : '')]));
   /* панель: воронка, вид, фильтры */
-  var qI = h('input', { type:'search', placeholder:'Поиск: имя, телефон, что делаем', value:F.q }); var tq; qI.oninput = function(){ clearTimeout(tq); tq = setTimeout(function(){ setF('q', qI.value); setTimeout(function(){ var x = $('.crmbar input[type=search]'); if (x){ x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 30); }, 450); };
+  var qI = h('input', { type:'search', placeholder:'Поиск: имя, телефон, почта, документ, что делаем', value:F.q }); var tq; qI.oninput = function(){ clearTimeout(tq); tq = setTimeout(function(){ setF('q', qI.value); setTimeout(function(){ var x = $('.crmbar input[type=search]'); if (x){ x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 30); }, 450); };
   var fs = function(k, opts){ var s = h('select', {}); opts.forEach(function(o){ s.appendChild(h('option', { value:o[0], text:o[1] })); }); s.value = F[k]; s.onchange = function(){ setF(k, s.value); }; return s; };
   w.appendChild(h('div', { class:'crmbar' }, [cfg.pipes.length > 1 ? (function(){ var s = h('select', { class:'pipe' }); cfg.pipes.forEach(function(p){ s.appendChild(h('option', { value:p.id, text:p.name })); }); s.value = pipe.id; s.onchange = function(){ uiSet('crmPipe', s.value); go('crm'); }; return s; })() : h('b', { class:'pipen', text:pipe.name }),
     h('div', { class:'seg' }, [h('button', { class:mode === 'kb' ? 'on' : '', title:'Канбан', onclick:function(){ uiSet('crmMode', 'kb'); go('crm'); } }, [ic('kanban')]), h('button', { class:mode === 'ls' ? 'on' : '', title:'Список', onclick:function(){ uiSet('crmMode', 'ls'); go('crm'); } }, [ic('list')]), h('button', { class:mode === 'td' ? 'on' : '', title:'Дела по заявкам', onclick:function(){ uiSet('crmMode', 'td'); go('crm'); } }, [ic('cal')])]),
@@ -5733,7 +5734,7 @@ makeDoc = (function(f){ return function(kind, o){ if (kind === 'dmgact' || kind 
 /* ================= АККУРАТНЫЙ ИНТЕРФЕЙС: меню-папки, профиль внизу, нижняя панель на телефоне, порядок вкладок ================= */
 Object.assign(ICO, { chev:'<path d="M9 6l6 6-6 6"/>', folder:'<path d="M3 7h6l2 2h10v10H3z"/>', money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', team:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5M16 4.5a3 3 0 0 1 0 6M18 14.5c1.6.6 2.7 2.4 3 5.5"/>', dots:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>', sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>' });
 var NAV2 = [
-  ['', '', [['home', 'home', 'Главная'], ['cal', 'cal', 'Календарь'], ['inbox', 'chat', 'Сообщения'], ['myworks', 'hard', 'Мои работы']]],
+  ['', '', [['home', 'home', 'Главная'], ['attn', 'alert', 'Требуют внимания'], ['cal', 'cal', 'Календарь'], ['inbox', 'chat', 'Сообщения'], ['myworks', 'hard', 'Мои работы']]],
   ['sales', 'Продажи', [['crm', 'funnel', 'Заявки'], ['clients', 'users', 'Клиенты'], ['stats', 'chart', 'Аналитика'], ['crmset', 'gear', 'Настройки CRM']]],
   ['prod', 'Производство', [['objs', 'build', 'Объекты и сметы'], ['sched', 'cal', 'График работ'], ['buy', 'cart', 'Закупки'], ['stock', 'box', 'Склад']]],
   ['money', 'Деньги', [['money', 'wallet', 'Финансы'], ['salary', 'coin', 'Зарплаты']]],
@@ -6868,7 +6869,7 @@ function viewsBar(w){ var F = Object.assign({ q:'', mgr:'', src:'', tag:'', per:
   var cb = $('.crmbar', w); if (cb) cb.after(bar); else w.appendChild(bar); }
 
 /* ---------- дубли: один и тот же телефон у разных клиентов ---------- */
-function dupGroups(){ var G = {}; S.clients.forEach(function(c){ var p = digits(c.phone); if (p.length < 10) return; (G[p] = G[p] || []).push(c); }); return Object.keys(G).filter(function(k){ return G[k].length > 1; }).map(function(k){ return G[k]; }); }
+function dupGroups(){ return CRM.dupGroups(S.clients); }
 function dupDlg(){ var L = dupGroups(); var box = dlg('Дубли клиентов', [h('p', { class:'muted', text:L.length ? 'Клиенты с одинаковым телефоном. «Объединить» перенесёт все заявки, объекты и переписку на одного клиента — ничего не потеряется.' : 'Дублей нет — у всех клиентов разные телефоны.' })].concat(L.map(function(g){
   var main = g.slice().sort(function(a, b){ return S.objs.filter(function(o){ return o.cid === b.id; }).length - S.objs.filter(function(o){ return o.cid === a.id; }).length || (a.at || '') < (b.at || '') ? -1 : 1; })[0];
   return h('div', { class:'dupg' }, [h('b', { text:main.phone }), h('div', { class:'clist' }, g.map(function(c){ var nd = S.deals.filter(function(d){ return d.cid === c.id; }).length, no = S.objs.filter(function(o){ return o.cid === c.id; }).length; return h('div', { class:'cli' }, [h('span', { text:(c.name || 'Без имени') + (c === main ? ' — останется' : '') }), h('small', { class:'muted', text:nd + ' заявок · ' + no + ' объектов' })]); })),
@@ -6927,14 +6928,25 @@ function custLast(c){ var t = c.at || ''; S.deals.forEach(function(d){ if (d.cid
 function tel(p){ return String(p || '').replace(/[^\d+]/g, ''); }
 
 V.client = function(w, id){ var c = byId(S.clients, id); if (!c){ go('clients'); return; } var st = custStep(c), D = st.D, O = st.O, cost = can('cost');
+  var summ = CRM.clientSummary(c, D, S.tasks, function(d){ return !!stOf(d).k; }, today()), respN = summ.respId ? crewName(summ.respId) : '';
   title(c.name || 'Заказчик'); $('#barR').appendChild(btn('', '← Все заказчики', 'lt', function(){ go('clients'); }));
   /* шапка: кто, как связаться, где он в пути */
   var path = h('div', { class:'cpath' + (st.lost ? ' lost' : '') }, CPATH.map(function(p, i){ return h('div', { class:'cpst' + (i < st.k ? ' done' : i === st.k ? ' cur' : '') }, [h('i', { text:i < st.k ? '✓' : String(i + 1) }), h('span', { text:p[1] })]); }));
-  w.appendChild(h('div', { class:'card chead' }, [h('div', { class:'row' }, [avatar({ name:c.name || '?' }), h('div', { class:'grow' }, [h('h2', { text:c.name || 'Без имени' }), h('small', { class:'muted', text:[c.phone, c.addr].filter(Boolean).join(' · ') + (st.lost ? ' · отказ' : '') })]),
+  w.appendChild(h('div', { class:'card chead' }, [h('div', { class:'row' }, [avatar({ name:c.name || '?' }), h('div', { class:'grow' }, [h('h2', { text:c.name || 'Без имени' }), h('small', { class:'muted', text:[c.phone, c.addr].filter(Boolean).join(' · ') + (respN ? ' · ответственный ' + respN : '') + (st.lost ? ' · отказ' : '') })]),
       c.phone ? h('a', { class:'btn', href:'tel:' + tel(c.phone) }, [ic('phone'), h('span', { text:'Позвонить' })]) : null]), path]));
+  var dups = dupOf(c); if (dups.length) w.appendChild(h('div', { class:'hint y' }, [h('b', { text:'Возможный дубль: ' }), 'тот же телефон у ', dups.map(function(x){ return x.name || 'без имени'; }).join(', '), '. ', h('button', { class:'linkb', style:'display:inline;margin:0', text:'Проверить дубли', onclick:function(){ dupDlg(); } })]));
   /* быстрые действия */
   w.appendChild(h('div', { class:'row cact' }, [btn('plus', 'Новая заявка', 'lt', function(){ var d = { id:uid(), cid:c.id, at:new Date().toISOString(), stage:'Новая', src:'Вручную', name:c.name, phone:c.phone }; S.deals.unshift(d); save(); go('deal', d.id); }),
-    btn('plus', 'Новый объект / смета', 'lt', function(){ newObj({ cid:c.id }); })]));
+    btn('plus', 'Новый объект / смета', 'lt', function(){ newObj({ cid:c.id }); }),
+    btn('cal', 'Задача', 'lt', function(){ taskDlg({ did:summ.activeId || '', who:summ.respId || me().id }, function(){ go('client', c.id); }); })]));
+  /* следующий контакт и открытые дела по всем заявкам клиента */
+  var nc = card(h('h3', {}, ['Следующий контакт и задачи', summ.openTasks ? h('span', { class:'badge' + (summ.lateTasks ? ' r' : ''), text:String(summ.openTasks) }) : null]));
+  if (!summ.active.length) nc.appendChild(empty('Активных заявок нет — следующий контакт появится вместе с новой заявкой.'));
+  summ.active.forEach(function(d){ var late = d.next && d.next < today();
+    nc.appendChild(h('div', { class:'cli', onclick:function(){ go('deal', d.id); } }, [h('b', { text:d.next ? 'Следующий шаг: ' + fdate(d.next) + ' — ' + (d.todo || 'связаться') : 'Нет следующего шага' }), h('span', { class:'pill ' + (late || !d.next ? 'r' : ''), text:d.stage }), h('small', { class:'muted', text:[d.mgr ? crewName(d.mgr) : 'без ответственного', d.what || ''].filter(Boolean).join(' · ') })])); });
+  var ids = {}; D.forEach(function(d){ ids[d.id] = true; });
+  allTasks().filter(function(x){ return !x.done && x.did && ids[x.did]; }).slice(0, 10).forEach(function(x){ nc.appendChild(taskRow(x, function(){ go('client', c.id); })); });
+  w.appendChild(nc);
   /* деньги по всем объектам */
   if (O.length){ var T = { tot:0, inc:0, debt:0 }; O.forEach(function(o){ if (o.status === 'Отказ') return; var C = objCalc(o); T.tot += C.total; T.inc += C.inc; if (['В работе', 'Сдан', 'Утверждена'].indexOf(o.status) > -1) T.debt += Math.max(0, C.debt); });
     w.appendChild(h('div', { class:'grid4 kpim' }, [kpi(rub(T.tot), 'сумма смет'), kpi(rub(T.inc), 'оплачено', 'g'), kpi(rub(T.debt), 'осталось оплатить', T.debt ? 'y' : ''), kpi(String(O.length), O.length === 1 ? 'объект' : 'объектов')])); }
@@ -6954,6 +6966,12 @@ V.client = function(w, id){ var c = byId(S.clients, id); if (!c){ go('clients');
   /* последняя переписка */
   var M = []; O.forEach(function(o){ (o.msgs || []).forEach(function(m){ if (m.f !== 'sys') M.push([o, m]); }); }); M.sort(function(a, b){ return (b[1].a || '') < (a[1].a || '') ? -1 : 1; });
   if (M.length) w.appendChild(card('Переписка — последние сообщения', [h('div', { class:'clist' }, M.slice(0, 5).map(function(x){ var m = x[1]; return h('div', { class:'cli', onclick:function(){ go('obj', x[0].id + '|client'); } }, [h('b', { text:m.f === 'c' ? (c.name || 'Заказчик') : (m.w || 'Мы') }), h('small', { class:'muted', text:fdate(String(m.a).slice(0, 10)) + ' · №' + x[0].num }), h('div', { text:(m.x || (m.i ? 'фото' : '')).slice(0, 160) })]); })), h('small', { class:'muted', text:'Ответить — в объекте, вкладка «Кабинет и переписка», или в «Сообщениях» → «Заказчики».' })]));
+  /* комментарии и история: заметки о клиенте + события всех его заявок */
+  var feed = CRM.clientFeed(c, D, 30), nt = { t:'' };
+  var fc = card('Комментарии и история', [area(nt, 't', 'Комментарий: договорённости, пожелания, важное о клиенте…'), h('div', { class:'row' }, [h('span', { class:'sp' }), btn('plus', 'Добавить комментарий', 'lt xs', function(){ var v = (nt.t || '').trim(); if (!v) return toast('Напишите текст комментария'); logC(c, v); go('client', c.id); })])]);
+  if (!feed.length) fc.appendChild(empty('Событий пока нет — здесь появятся комментарии, звонки и смены этапов по заявкам клиента.'));
+  feed.forEach(function(x){ fc.appendChild(h('div', { class:'cli' }, [h('b', { text:x.t }), h('small', { class:'muted', text:new Date(x.at).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) + (x.src ? ' · заявка' : ' · клиент') })])); });
+  w.appendChild(fc);
   /* данные заказчика — внизу, свёрнуто */
   var det = h('details', { class:'card' }, [h('summary', {}, [h('b', { text:'Данные заказчика: телефон, паспорт, адрес, заметки' })]), clientFields(c), h('div', { class:'grid2' }, [field('Почта', inp(c, 'email', 'email')), field('Адрес объекта', inp(c, 'addr'))]), field('Заметки', area(c, 'note')),
     h('div', { class:'row' }, [h('span', { class:'sp' }), btn('trash', 'Удалить заказчика', 'red lt', function(){ if (O.length || D.length) return toast('Сначала удалите его заявки и объекты'); if (confirm('Удалить?')){ S.clients.splice(S.clients.indexOf(c), 1); save(); go('clients'); } })])]);
@@ -6961,10 +6979,10 @@ V.client = function(w, id){ var c = byId(S.clients, id); if (!c){ go('clients');
 
 /* список заказчиков: где каждый в пути, последняя активность, поиск */
 V.clients = function(w){ title('Все заказчики'); $('#barR').appendChild(btn('plus', 'Заказчик', '', function(){ var c = newClient(); save(); go('client', c.id); }));
-  var f = { q:'', st:'' }, q = h('input', { type:'search', placeholder:'Имя, телефон или адрес…' }), box = h('div');
+  var f = { q:'', st:'' }, q = h('input', { type:'search', placeholder:'Имя, телефон, почта, адрес, документ…' }), box = h('div');
   var flt = h('div', { class:'tabs' }); function fdraw(){ flt.innerHTML = ''; [['', 'Все'], ['act', 'В процессе'], ['work', 'В работе'], ['done', 'Сданы'], ['lost', 'Отказ']].forEach(function(t){ flt.appendChild(h('button', { class:f.st === t[0] ? 'on' : '', text:t[1], onclick:function(){ f.st = t[0]; fdraw(); draw(); } })); }); }
   function draw(){ box.innerHTML = ''; var s = q.value.toLowerCase().trim();
-    var L = S.clients.map(function(c){ return { c:c, st:custStep(c), t:custLast(c) }; }).filter(function(r){ var c = r.c; if (s && (c.name + ' ' + c.phone + ' ' + (c.addr || '')).toLowerCase().indexOf(s) < 0) return false;
+    var L = S.clients.map(function(c){ return { c:c, st:custStep(c), t:custLast(c) }; }).filter(function(r){ var c = r.c; if (s && !CRM.clientMatch(c, s)) return false;
       if (f.st === 'lost') return r.st.lost; if (f.st === 'work') return r.st.k === 4; if (f.st === 'done') return r.st.k === 5; if (f.st === 'act') return !r.st.lost && r.st.k < 4; return true; }).sort(function(a, b){ return a.t < b.t ? 1 : -1; });
     if (!L.length){ box.appendChild(empty(s || f.st ? 'Никого не нашлось.' : 'Заказчиков пока нет — они появляются из заявок.')); return; }
     L.forEach(function(r){ var c = r.c, un = r.st.O.reduce(function(a, o){ return a + (typeof unread === 'function' ? unread(o) : 0); }, 0);
@@ -7532,6 +7550,56 @@ if (window.visualViewport){ visualViewport.addEventListener('resize', tcVV); vis
 document.addEventListener('focusin', function(e){ if (e.target && e.target.classList && e.target.classList.contains('tcin')){ TC.kbd = 1; setTimeout(function(){ TC.kbd = 0; }, 900); setTimeout(tcVV, 50); setTimeout(tcVV, 350); } });
 tcOpen = (function(f){ return function(){ var r = f.apply(this, arguments); if ($('.tcg.open')) tcFull(true); return r; }; })(tcOpen);
 go = (function(g){ return function(){ document.body.classList.remove('tcfull'); return g.apply(this, arguments); }; })(go);
+
+/* ================= «Требуют внимания»: все срочные дела компании на одном экране ================= */
+/* структурированный список: {sev:'r'|'y', icon, text, view, arg, grp} — grp: nomgr|late|today|nonext|stalled|nocard|obj|stock */
+function attnItems(){
+  var A = [], td = today(), m = me(), boss = m.role === 'owner' || m.role === 'admin' || lvl('crm') === 'all';
+  if (can('crm')){
+    CRM.attnDeals(S.deals, { today:td,
+      kindOf:function(d){ return stOf(d).k; },
+      firstOf:function(d){ var p = pipeOf(d); return d.stage === ((p.stages[0] || {}).n || d.stage); },
+      rotOf:function(d){ return +stOf(d).rot || 0; },
+      openOf:function(d){ return openTasks(d).length; },
+      daysOf:function(d){ return daysOn(d); },
+      nameOf:function(d){ return client(d.cid).name; }
+    }).forEach(function(x){ A.push({ sev:x.sev, icon:x.icon, text:x.text, view:'deal', arg:x.arg, grp:x.grp }); });
+    S.tasks.forEach(function(t){ if (t.done || !t.due || t.due >= td) return; if (!boss && t.who !== m.id) return;
+      A.push({ sev:'r', icon:'check', text:'Просроченное дело: ' + (t.note || ttOf(t.type)[2]) + (t.who ? ' — ' + (crewName(t.who) || 'без ответственного') : ''), view:t.did ? 'deal' : 'cal', arg:t.did || t.due, grp:'late' }); });
+    S.clients.forEach(function(c){ if (c.demo || (c.at || '') >= td) return;
+      var busy = S.deals.some(function(d){ return d.cid === c.id; }) || S.objs.some(function(o){ return o.cid === c.id; });
+      if (!busy) A.push({ sev:'y', icon:'users', text:'Заказчик без заявки и объекта: ' + (c.name || 'без имени'), view:'client', arg:c.id, grp:'nocard' }); });
+  }
+  if (can('objs')) S.objs.forEach(function(o){ if (o.status !== 'В работе') return; var C = objCalc(o); (o.stages || []).forEach(function(st){
+    if (!st.done && st.plan && st.plan < td) A.push({ sev:'r', icon:'cal', text:o.name + ': этап «' + st.name + '» просрочен (план ' + fdate(st.plan) + ')', view:'obj', arg:o.id + '|stages', grp:'obj' });
+    if (st.done && !st.paid) A.push({ sev:'y', icon:'wallet', text:o.name + ': этап «' + st.name + '» сдан, ждём оплату ' + rub(C.total * st.pct / 100), view:'obj', arg:o.id + '|money', grp:'obj' }); }); });
+  if (can('stock')){ var bal = stockBal(); Object.keys(bal).forEach(function(k){ if (bal[k] < 0){ var mt = byId(S.cat.mats, k); A.push({ sev:'y', icon:'box', text:'Склад ушёл в минус: ' + (mt ? mt.name : k), view:'stock', arg:null, grp:'stock' }); } }); }
+  return A;
+}
+/* главная использует тот же список в прежнем виде [цвет, иконка, текст, переход] */
+attention = function(){ return attnItems().map(function(x){ return [x.sev, x.icon, x.text, function(){ go(x.view, x.arg); }]; }); };
+V.attn = function(w){
+  title('Требуют внимания');
+  var A = attnItems(), red = A.filter(function(x){ return x.sev === 'r'; }).length;
+  w.appendChild(h('div', { class:'grid4 kpim' }, [kpi(String(A.length), 'всего требуют внимания', A.length ? 'y' : 'g'), kpi(String(red), 'срочно', red ? 'r' : 'g'),
+    kpi(String(A.filter(function(x){ return x.grp === 'nonext'; }).length), 'без следующего шага'), kpi(String(A.filter(function(x){ return x.grp === 'stalled'; }).length), 'долго без движения')]));
+  if (!A.length){ w.appendChild(card('Всё под контролем', [empty('Срочных дел нет: у заявок есть ответственные и следующие шаги, задачи без просрочек, этапы объектов идут по плану.')])); return; }
+  [['nomgr', 'Новые обращения без ответственного'], ['late', 'Просрочено'], ['today', 'Сегодня'], ['nonext', 'Без следующего действия'], ['stalled', 'Долго без движения'], ['nocard', 'Заказчики без заявок и объектов'], ['obj', 'Объекты: этапы и оплаты'], ['stock', 'Склад']].forEach(function(g){
+    var L = A.filter(function(x){ return x.grp === g[0]; }); if (!L.length) return;
+    var cd = card(h('h3', {}, [g[1], h('span', { class:'badge ' + (L.some(function(x){ return x.sev === 'r'; }) ? 'r' : 'y'), text:String(L.length) })]));
+    L.slice(0, 30).forEach(function(x){ cd.appendChild(h('button', { class:'att ' + x.sev, onclick:function(){ go(x.view, x.arg); } }, [ic(x.icon), h('span', { text:x.text })])); });
+    if (L.length > 30) cd.appendChild(h('small', { class:'muted', text:'…и ещё ' + (L.length - 30) + ' — сузьте список фильтрами в «Заявках».' }));
+    w.appendChild(cd); });
+};
+/* с главной — переход на весь список */
+V.home = (function(f){ return function(w, a){ f.apply(this, arguments);
+  var h3 = $$('.card h3', w).filter(function(x){ return /Требует внимания/.test(x.textContent); })[0], cd = h3 && h3.parentNode;
+  if (cd) cd.appendChild(h('div', { class:'row' }, [h('span', { class:'sp' }), btn('alert', 'Весь список — «Требуют внимания»', 'lt xs', function(){ go('attn'); })])); }; })(V.home);
+/* в карточке сделки — предупреждение, если нет ответственного */
+V.deal = (function(f){ return function(w, id){ f.apply(this, arguments); var d = byId(S.deals, id); if (!d || d.mgr || stOf(d).k) return;
+  var m = me(), hint = h('div', { class:'hint y' }, [h('b', { text:'Нет ответственного. ' }), 'Заявка ничья — выберите менеджера в поле «Менеджер»', m.id ? h('span', {}, [' или ', h('button', { class:'linkb', style:'display:inline;margin:0', text:'назначить себя', onclick:function(){ d.mgr = m.id; logD(d, 'Ответственный: ' + (crewName(m.id) || 'я')); save(); go('deal', id); } })]) : null]);
+  var host = $('.dll', w) || w, top = $('.dealtop', host);
+  if (top && top.nextSibling) host.insertBefore(hint, top.nextSibling); else if (top) host.appendChild(hint); else host.insertBefore(hint, host.firstChild); }; })(V.deal);
 
 /* ================= запуск ================= */
 renderNav();
