@@ -1,256 +1,350 @@
-/* ============================================================
-   ДОМИЛИЯ · CRM — доменная модель и хранилище
-   Этот файл загружается ДО app.js. Всё чистый JS, без DOM.
-   app.js использует: CRM.store, CRM.calculators, CRM.seedDemo
-   ============================================================ */
-(function () {
+/* Домилия Про — чистая логика CRM: телефоны, поиск, дубли, «требуют внимания», сводка клиента, права.
+   Без DOM и без состояния: используется app.js в браузере (глобальный CRM) и тестами в Node (module.exports). */
+(function(root, factory){ if (typeof module === 'object' && module.exports) module.exports = factory(); else root.CRM = factory(); })(typeof self !== 'undefined' ? self : this, function(){
   'use strict';
 
-  /* ---------- Утилиты ---------- */
-  let _seq = 0;
-  function uid(p) {
-    _seq++;
-    return (p || 'id') + Date.now().toString(36) + _seq.toString(36) + Math.random().toString(36).slice(2, 7);
+  /* ---------- телефон ---------- */
+  // только цифры, ведущая 8 → 7 (как принято в России)
+  function digits(p){ return String(p || '').replace(/\D/g, '').replace(/^8/, '7'); }
+  // канонический ключ для сравнения номеров: последние 10 цифр, если номер похож на полный
+  function phoneKey(p){ var d = digits(p); return d.length >= 10 ? d.slice(-10) : ''; }
+
+  /* ---------- поиск клиентов ---------- */
+  function normTxt(s){ return String(s || '').toLowerCase().replace(/ё/g, 'е'); }
+  // всё, по чему ищем текстом: имя, почта, адреса, реквизиты и номера документов
+  function clientHay(c){ return normTxt([c.name, c.email, c.addr, c.addrJ, c.org, c.inn, c.ogrn, c.kpp, c.pass, c.note].join(' ')); }
+  // совпадение клиента с запросом: подстрока по текстовым полям ИЛИ по цифрам телефона (от 4 цифр)
+  function clientMatch(c, q){
+    q = normTxt(q).trim(); if (!q) return true;
+    if (clientHay(c).indexOf(q) > -1) return true;
+    var dq = digits(q); return dq.length >= 4 && digits(c.phone).indexOf(dq) > -1;
   }
-  function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
-  function today() { return new Date().toISOString().slice(0, 10); }
-  function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
-  function asLocalDate(value) { const d = value instanceof Date ? new Date(value.getTime()) : new Date(value); return isNaN(d) ? null : d; }
-  function dateISO(value) { const d = asLocalDate(value); return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : ''; }
-  function monthISO(value) { return dateISO(value).slice(0, 7); }
-  function addDays(d, n) { const x = asLocalDate(d); if (!x) return ''; x.setDate(x.getDate() + n); return dateISO(x); }
-  function shiftMonth(value, n) { const d = asLocalDate(value); return d ? new Date(d.getFullYear(), d.getMonth() + n, 1) : null; }
-  function nnum(value) { const n = Number(value); return isFinite(n) ? n : 0; }
+  function searchClients(clients, q){ return (clients || []).filter(function(c){ return clientMatch(c, q); }); }
 
-  /* ---------- Справочники ---------- */
-  const STAGES = [
-    { id: 'new', name: 'Новый', color: '#8a8f85' },
-    { id: 'measure', name: 'Замер', color: '#3a6a8a' },
-    { id: 'estimate', name: 'Смета', color: '#a8741a' },
-    { id: 'contract', name: 'Договор', color: '#a5814f' },
-    { id: 'prep', name: 'Подготовка', color: '#5a7d67' },
-    { id: 'rough', name: 'Черновые работы', color: '#3d6350' },
-    { id: 'clean', name: 'Чистовые работы', color: '#2e493b' },
-    { id: 'done', name: 'Сдан', color: '#4c7a3f' },
-    { id: 'lost', name: 'Отказ', color: '#b4452f' }
-  ];
-  const ROLES = {
-    owner: 'Собственник', admin: 'Руководитель', manager: 'Менеджер',
-    estimator: 'Сметчик', foreman: 'Прораб', worker: 'Мастер', client: 'Заказчик'
-  };
+  /* совпадение произвольной строки с запросом: все слова запроса подстрокой ИЛИ телефон по цифрам
+     (с нормализацией 8→7, чтобы «8 900…» находило «+7 900…» и наоборот) */
+  function hayMatch(hay, q){
+    var t = normTxt(q).trim(); if (!t) return false;
+    var hs = normTxt(hay);
+    if (t.split(/\s+/).every(function(x){ return hs.indexOf(x) > -1; })) return true;
+    var dg = digits(q); return dg.length > 3 && digits(hay).indexOf(dg) > -1;
+  }
 
-  /* ---------- Калькуляторы (чистые функции) ----------
-     Каждый: { id, name, cat, unit, fields:[{k,label,def}], calc(v) -> {qty, text, lines[]} */
-  const calculators = [
-    { id: 'walls', name: 'Стены (площадь)', cat: 'Геометрия', unit: 'м²',
-      fields: [{ k: 'p', label: 'Периметр, м', def: 20 }, { k: 'h', label: 'Высота, м', def: 2.7 }, { k: 'open', label: 'Проёмы, м²', def: 4 }],
-      calc: v => { const q = Math.max(0, v.p * v.h - v.open); return { qty: round2(q), text: q.toFixed(2) + ' м² стен', lines: ['Периметр × высота − проёмы'] }; } },
-    { id: 'floor', name: 'Пол / потолок', cat: 'Геометрия', unit: 'м²',
-      fields: [{ k: 'a', label: 'Длина, м', def: 5 }, { k: 'b', label: 'Ширина, м', def: 4 }, { k: 'waste', label: 'Запас, %', def: 7 }],
-      calc: v => { const s = v.a * v.b, q = s * (1 + v.waste / 100); return { qty: round2(q), text: s.toFixed(2) + ' м² + запас = ' + q.toFixed(2) + ' м²', lines: ['S = длина × ширина', 'Запас ' + v.waste + '%'] }; } },
-    { id: 'tile', name: 'Плитка', cat: 'Материалы', unit: 'м²',
-      fields: [{ k: 's', label: 'Площадь, м²', def: 12 }, { k: 'waste', label: 'Запас на подрезку, %', def: 10 }],
-      calc: v => { const q = v.s * (1 + v.waste / 100); return { qty: round2(q), text: q.toFixed(2) + ' м² плитки', lines: ['Площадь + ' + v.waste + '% на подрезку'] }; } },
-    { id: 'paint', name: 'Краска', cat: 'Материалы', unit: 'л',
-      fields: [{ k: 's', label: 'Площадь, м²', def: 40 }, { k: 'layers', label: 'Слоёв', def: 2 }, { k: 'rate', label: 'Расход, л/м²', def: 0.12 }],
-      calc: v => { const q = v.s * v.layers * v.rate; return { qty: round2(q), text: q.toFixed(1) + ' л краски', lines: [v.s + ' м² × ' + v.layers + ' слоя × ' + v.rate + ' л'] }; } },
-    { id: 'wallpaper', name: 'Обои', cat: 'Материалы', unit: 'рулон',
-      fields: [{ k: 'p', label: 'Периметр, м', def: 18 }, { k: 'h', label: 'Высота, м', def: 2.7 }, { k: 'rw', label: 'Ширина рулона, м', def: 1.06 }, { k: 'rl', label: 'Длина рулона, м', def: 10 }, { k: 'rap', label: 'Раппорт, м', def: 0 }],
-      calc: v => { const strips = Math.ceil(v.p / v.rw); const perRoll = Math.max(1, Math.floor(v.rl / (v.h + (v.rap || 0)))); const q = Math.ceil(strips / perRoll); return { qty: q, text: q + ' рул. (' + strips + ' полос, по ' + perRoll + ' из рулона)', lines: ['Полосы: периметр / ширина рулона', 'Из рулона: длина / (высота + раппорт)'] }; } },
-    { id: 'laminate', name: 'Ламинат / паркет', cat: 'Материалы', unit: 'упак',
-      fields: [{ k: 's', label: 'Площадь, м²', def: 18 }, { k: 'pack', label: 'м² в упаковке', def: 2.2 }, { k: 'waste', label: 'Запас, %', def: 7 }],
-      calc: v => { const need = v.s * (1 + v.waste / 100); const q = Math.ceil(need / v.pack); return { qty: q, text: q + ' упак. (' + need.toFixed(2) + ' м² с запасом)', lines: ['Площадь + запас, округление до упаковки'] }; } },
-    { id: 'screed', name: 'Стяжка', cat: 'Материалы', unit: 'м³',
-      fields: [{ k: 's', label: 'Площадь, м²', def: 20 }, { k: 't', label: 'Толщина, мм', def: 50 }],
-      calc: v => { const q = v.s * v.t / 1000; return { qty: round2(q), text: q.toFixed(3) + ' м³ (' + (q * 1.8).toFixed(2) + ' т сухой смеси ~)', lines: ['V = площадь × толщина', 'Плотность смеси ~1.8 т/м³'] }; } },
-    { id: 'plaster', name: 'Штукатурка', cat: 'Материалы', unit: 'кг',
-      fields: [{ k: 's', label: 'Площадь, м²', def: 30 }, { k: 't', label: 'Слой, мм', def: 15 }, { k: 'rate', label: 'Расход, кг/м²/мм', def: 0.9 }],
-      calc: v => { const q = v.s * v.t * v.rate; return { qty: round2(q), text: q.toFixed(0) + ' кг (' + Math.ceil(q / 30) + ' мешков по 30 кг)', lines: ['Площадь × слой × расход'] }; } },
-    { id: 'putty', name: 'Шпатлёвка', cat: 'Материалы', unit: 'кг',
-      fields: [{ k: 's', label: 'Площадь, м²', def: 40 }, { k: 'layers', label: 'Слоёв', def: 2 }, { k: 'rate', label: 'Расход, кг/м²', def: 1.1 }],
-      calc: v => { const q = v.s * v.layers * v.rate; return { qty: round2(q), text: q.toFixed(1) + ' кг', lines: ['Площадь × слои × расход'] }; } },
-    { id: 'drywall', name: 'Гипсокартон', cat: 'Материалы', unit: 'лист',
-      fields: [{ k: 's', label: 'Площадь обшивки, м²', def: 25 }, { k: 'sheet', label: 'Площадь листа, м²', def: 3 }, { k: 'waste', label: 'Запас, %', def: 12 }],
-      calc: v => { const q = Math.ceil(v.s * (1 + v.waste / 100) / v.sheet); return { qty: q, text: q + ' листов', lines: ['Площадь + запас / площадь листа'] }; } },
-    { id: 'profile', name: 'Профиль для ГКЛ', cat: 'Материалы', unit: 'шт',
-      fields: [{ k: 'p', label: 'Периметр, м', def: 20 }, { k: 'h', label: 'Высота, м', def: 2.7 }, { k: 'step', label: 'Шаг стоек, м', def: 0.6 }],
-      calc: v => { const studs = Math.ceil(v.p / v.step) + 1; const q = studs + Math.ceil(v.p * 2 / 3); return { qty: q, text: q + ' шт (стойки ' + studs + ' + направляющие)', lines: ['Стойки через ' + v.step + ' м', 'Направляющие пол/потолок'] }; } },
-    { id: 'cable', name: 'Кабель', cat: 'Инженерия', unit: 'м',
-      fields: [{ k: 'points', label: 'Точек', def: 20 }, { k: 'len', label: 'Средняя длина трассы, м', def: 8 }, { k: 'waste', label: 'Запас, %', def: 15 }],
-      calc: v => { const q = v.points * v.len * (1 + v.waste / 100); return { qty: round2(q), text: q.toFixed(0) + ' м кабеля', lines: ['Точки × трасса + запас'] }; } },
-    { id: 'pipe', name: 'Трубы', cat: 'Инженерия', unit: 'м',
-      fields: [{ k: 'runs', label: 'Линий', def: 6 }, { k: 'len', label: 'Средняя длина, м', def: 5 }, { k: 'waste', label: 'Запас, %', def: 10 }],
-      calc: v => { const q = v.runs * v.len * (1 + v.waste / 100); return { qty: round2(q), text: q.toFixed(1) + ' м трубы', lines: ['Линии × длина + запас'] }; } },
-    { id: 'heat', name: 'Теплопотери', cat: 'Инженерия', unit: 'Вт',
-      fields: [{ k: 's', label: 'Площадь, м²', def: 50 }, { k: 'h', label: 'Высота, м', def: 2.7 }, { k: 'k', label: 'Коэф. утепления', def: 1.2 }],
-      calc: v => { const q = v.s * v.h * 40 * v.k; return { qty: Math.round(q), text: Math.round(q) + ' Вт (' + (q / 1000).toFixed(2) + ' кВт)', lines: ['Объём × 40 Вт/м³ × коэф.'] }; } },
-    { id: 'labor', name: 'Трудозатраты', cat: 'Работа', unit: 'чел·ч',
-      fields: [{ k: 'qty', label: 'Объём, м²', def: 40 }, { k: 'norm', label: 'Норма, ч/м²', def: 0.8 }, { k: 'crew', label: 'Человек', def: 2 }],
-      calc: v => { const q = v.qty * v.norm; return { qty: round2(q), text: q.toFixed(1) + ' чел·ч ≈ ' + (q / v.crew / 8).toFixed(1) + ' раб. дней', lines: ['Объём × норма', 'Делим на людей и 8 ч'] }; } },
-    { id: 'discount', name: 'Скидка / маржа', cat: 'Финансы', unit: '₽',
-      fields: [{ k: 'sum', label: 'Сумма, ₽', def: 100000 }, { k: 'disc', label: 'Скидка, %', def: 5 }, { k: 'cost', label: 'Себестоимость, ₽', def: 70000 }],
-      calc: v => { const total = v.sum * (1 - v.disc / 100); const margin = total - v.cost; return { qty: round2(total), text: 'Итого ' + total.toFixed(0) + ' ₽ · маржа ' + margin.toFixed(0) + ' ₽ (' + (total ? (margin / total * 100).toFixed(1) : 0) + '%)', lines: ['Скидка −' + v.disc + '%', 'Маржа = итого − себестоимость'] }; } }
-  ];
+  /* ---------- дубли (только обнаружение, ничего не объединяет и не удаляет) ---------- */
+  function dupGroups(clients){
+    var G = {}, order = [];
+    (clients || []).forEach(function(c){ var k = phoneKey(c.phone); if (!k) return; if (!G[k]){ G[k] = []; order.push(k); } G[k].push(c); });
+    return order.filter(function(k){ return G[k].length > 1; }).map(function(k){ return G[k]; });
+  }
 
-  /* ---------- Складской и денежный контуры ---------- */
-  function stockBalance(movements) {
-    const totals = {};
-    (movements || []).forEach(m => {
-      const id = m.mat; if (!id) return;
-      const s = totals[id] || (totals[id] = { inQty: 0, outQty: 0, inValue: 0, outValue: 0, cost: 0, lastPrice: 0 });
-      const qty = nnum(m.qty), price = nnum(m.price);
-      if (m.kind === 'in') {
-        const effectivePrice = m.price || s.cost || nnum(m.materialPrice);
-        s.inQty += qty; s.inValue += qty * effectivePrice;
-        if (effectivePrice > 0) s.lastPrice = effectivePrice;
-        s.cost = s.inQty > 0 ? s.inValue / s.inQty : 0;
-      } else if (m.kind === 'out') {
-        s.outQty += qty; s.outValue += qty * (price || s.cost);
+  /* ---------- «требуют внимания»: заявки ----------
+     deals — заявки; o — колбэки приложения:
+       today 'YYYY-MM-DD'; kindOf(d) → ''|'won'|'lost'; firstOf(d) → заявка на первом этапе воронки;
+       rotOf(d) → норма дней на этапе (0 — без нормы); openOf(d) → число открытых дел; daysOf(d) → дней на этапе; nameOf(d) → имя клиента.
+     Возвращает [{grp, sev:'r'|'y', icon, arg, text}] — grp: nomgr|late|today|nonext|stalled. */
+  function attnDeals(deals, o){
+    var A = [], td = o.today;
+    (deals || []).forEach(function(d){
+      if (d.junk) return;
+      if (o.kindOf(d)) return; // договор и отказ не тревожат
+      var nm = o.nameOf(d) || 'без имени', first = o.firstOf(d);
+      if (first && !d.mgr) A.push({ grp:'nomgr', sev:'r', icon:'users', arg:d.id, text:'Новая заявка без ответственного: ' + nm });
+      if (!first && !o.openOf(d)){
+        if (d.next && d.next <= td) A.push({ grp:d.next < td ? 'late' : 'today', sev:d.next < td ? 'r' : 'y', icon:'funnel', arg:d.id, text:(d.next < td ? 'Просрочено: ' : 'Сегодня: ') + (d.todo || 'связаться') + ' — ' + nm });
+        else if (!d.next) A.push({ grp:'nonext', sev:'y', icon:'funnel', arg:d.id, text:'Нет следующего шага по заявке: ' + nm });
       }
+      var rot = +o.rotOf(d) || 0, days = o.daysOf(d);
+      if (rot > 0 && days > rot) A.push({ grp:'stalled', sev:'y', icon:'alert', arg:d.id, text:'Без движения ' + days + ' дн. (норма ' + rot + '): ' + nm });
     });
-    return totals;
-  }
-  function stockSummary(movements, materials) {
-    const totals = stockBalance(movements), ids = {};
-    (materials || []).forEach(m => { if (m && m.id) ids[m.id] = true; });
-    Object.keys(totals).forEach(id => { ids[id] = true; });
-    return Object.keys(ids).map(id => {
-      const mat = (materials || []).find(m => m.id === id), t = totals[id] || { inQty: 0, outQty: 0, inValue: 0, outValue: 0, cost: 0, lastPrice: 0 };
-      const qty = round2(t.inQty - t.outQty), min = nnum(mat && mat.min);
-      return { id, mat, name: (mat && mat.name) || 'Удалённый материал', unit: (mat && mat.unit) || 'ед.', min, qty, cost: t.cost, lastPrice: t.lastPrice, value: round2(qty * t.cost), inQty: t.inQty, outQty: t.outQty, inValue: round2(t.inValue), outValue: round2(t.outValue), low: min > 0 && qty <= min, negative: qty < -0.000001, missing: !mat };
-    }).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-  }
-  function cashLedger(objects, general) {
-    const rows = [];
-    (objects || []).forEach(o => (o.pays || []).forEach(p => rows.push(Object.assign({}, p, { source: 'object', oid: o.id, onum: o.num, oname: o.name }))));
-    (general || []).forEach(p => rows.push(Object.assign({}, p, { source: 'general', oid: '', onum: '', oname: '' })));
-    return rows.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.id || '').localeCompare(String(a.id || '')));
+    return A;
   }
 
-  /* ---------- Хранилище ---------- */
-  const DB_KEY = 'dpro1';
-  const store = {
-    key: DB_KEY,
-    load() {
-      try {
-        const raw = localStorage.getItem(DB_KEY);
-        if (!raw) return null;
-        const db = JSON.parse(raw);
-        if (!db || db.v !== 1) return null;
-        return db;
-      } catch (e) { return null; }
-    },
-    save(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); },
-    reset() { localStorage.removeItem(DB_KEY); },
-    export(db) { return JSON.stringify(db, null, 2); },
-    import(json) {
-      const db = JSON.parse(json);
-      if (!db || db.v !== 1 || !Array.isArray(db.objects)) throw new Error('Неверный формат резервной копии');
-      this.save(db);
-      return db;
-    },
-    blank() {
-      return {
-        v: 1, company: 'ДОМИЛИЯ', user: null, users: [], clients: [], objects: [],
-        works: [], materials: [], tasks: [], stock: [], general: [], salaryRules: [], payslipArch: [],
-        chats: [], reviews: [], notifications: [], settings: { landingReviews: [], notifyPush: false, notificationsReadAt: 0 }
-      };
-    }
-  };
+  /* ---------- сводка по клиенту: ответственный, следующий контакт, открытые дела ----------
+     isFinal(d) → заявка завершена (договор/отказ); today — для подсчёта просрочек. */
+  function clientSummary(c, deals, tasks, isFinal, today){
+    deals = deals || []; tasks = tasks || [];
+    var act = deals.filter(function(d){ return !isFinal(d); });
+    var byNew = function(a, b){ var x = String(a.at || ''), y = String(b.at || ''); return x < y ? 1 : x > y ? -1 : 0; };
+    var pool = (act.length ? act : deals).slice().sort(byNew), respId = '';
+    for (var i = 0; i < pool.length; i++){ if (pool[i].mgr){ respId = pool[i].mgr; break; } }
+    var ids = {}; deals.forEach(function(d){ ids[d.id] = true; });
+    var next = null;
+    act.forEach(function(d){ if (d.next && (!next || d.next < next.due)) next = { due:d.next, title:d.todo || 'связаться', did:d.id }; });
+    var open = 0, late = 0;
+    deals.forEach(function(d){ (d.tasks || []).forEach(function(t){ if (t.done) return; open++; if (today && t.due && t.due < today) late++; }); });
+    tasks.forEach(function(t){ if (t.done || !t.did || !ids[t.did]) return; open++; if (today && t.due && t.due < today) late++; });
+    return { deals:deals, active:act, activeId:act.length ? act[0].id : '', respId:respId, next:next, openTasks:open, lateTasks:late };
+  }
 
-  /* ---------- Демо-наполнение (только по явному выбору пользователя) ---------- */
-  function seedDemo() {
-    const db = store.blank();
-    const demoUsers = [
-      { id: 'u1', name: 'Александр Власов', role: 'owner', email: 'owner@domilia.ru', phone: '+7 922 000-00-01', color: '#a5814f' },
-      { id: 'u2', name: 'Мария Соколова', role: 'manager', email: 'manager@domilia.ru', phone: '+7 922 000-00-02', color: '#3a6a8a' },
-      { id: 'u3', name: 'Игорь Прохоров', role: 'foreman', email: 'foreman@domilia.ru', phone: '+7 922 000-00-03', color: '#3d6350' },
-      { id: 'u4', name: 'Дмитрий Кузнецов', role: 'worker', email: 'worker@domilia.ru', phone: '+7 922 000-00-04', color: '#a8741a' }
-    ];
-    db.users = demoUsers;
-    const works = [
-      ['Демонтаж обоев', 'м²', 90, 'Демонтаж'], ['Демонтаж стяжки', 'м²', 350, 'Демонтаж'],
-      ['Грунтовка стен', 'м²', 60, 'Подготовка'], ['Штукатурка по маякам', 'м²', 550, 'Черновые'],
-      ['Шпатлёвка под обои', 'м²', 320, 'Черновые'], ['Шлифовка стен', 'м²', 90, 'Черновые'],
-      ['Стяжка пола до 50 мм', 'м²', 650, 'Черновые'], ['Гидроизоляция санузла', 'м²', 400, 'Черновые'],
-      ['Укладка плитки', 'м²', 1600, 'Чистовые'], ['Укладка ламината', 'м²', 450, 'Чистовые'],
-      ['Поклейка обоев', 'м²', 380, 'Чистовые'], ['Покраска стен в 2 слоя', 'м²', 350, 'Чистовые'],
-      ['Монтаж ГКЛ на каркасе', 'м²', 750, 'Черновые'], ['Установка двери', 'шт', 5500, 'Чистовые'],
-      ['Разводка электрики (точка)', 'шт', 1200, 'Инженерия'], ['Замена труб (линия)', 'шт', 4500, 'Инженерия'],
-      ['Установка розетки/выключателя', 'шт', 450, 'Инженерия'], ['Монтаж натяжного потолка', 'м²', 700, 'Чистовые'],
-      ['Установка плинтуса', 'м.п.', 250, 'Чистовые'], ['Вывоз мусора', 'рейс', 6000, 'Демонтаж']
-    ];
-    db.works = works.map(w => ({ id: uid('w'), name: w[0], unit: w[1], price: w[2], cat: w[3] }));
-    const mats = [
-      ['Грунт глубокого проникновения 10 л', 'кан', 950], ['Штукатурка гипсовая 30 кг', 'меш', 520],
-      ['Шпатлёвка финишная 20 кг', 'меш', 980], ['Смесь для стяжки М300 40 кг', 'меш', 420],
-      ['Краска интерьерная 9 л', 'бан', 3900], ['Обои флизелиновые 1.06×10', 'рул', 2800],
-      ['Плитка керамогранит 600×600', 'м²', 2200], ['Клей плиточный 25 кг', 'меш', 620],
-      ['Ламинат 33 класс', 'м²', 1650], ['Подложка 2 мм', 'м²', 120],
-      ['ГКЛ 12.5 мм 2500×1200', 'лист', 780], ['Профиль ПН 60×27 3 м', 'шт', 340],
-      ['Кабель ВВГнг 3×2.5', 'м', 145], ['Труба ПП 20 мм', 'м', 95],
-      ['Розетка с/у белая', 'шт', 380], ['Дверь межкомнатная ПО', 'шт', 14500],
-      ['Плинтус МДФ 2.2 м', 'шт', 650], ['Гидроизоляция обмазочная 20 кг', 'вед', 2100]
-    ];
-    db.materials = mats.map(m => ({ id: uid('m'), name: m[0], unit: m[1], price: m[2] }));
-    const clients = [
-      { id: 'c1', name: 'Екатерина Морозова', phone: '+7 912 345-67-01', email: 'morozova@mail.ru', src: 'Авито' },
-      { id: 'c2', name: 'Сергей и Ольга Лебедевы', phone: '+7 912 345-67-02', email: 'lebedev@mail.ru', src: 'Рекомендация' },
-      { id: 'c3', name: 'Антон Гарифоров', phone: '+7 912 345-67-03', email: 'garifov@yandex.ru', src: '2ГИС' },
-      { id: 'c4', name: 'Наталья Вешнякова', phone: '+7 912 345-67-04', email: '', src: 'Сайт' }
-    ];
-    db.clients = clients;
-    const t = today();
-    const obj = (num, name, client, stage, sum, paid, days) => ({
-      id: uid('o'), num, name, clientId: client.id, clientName: client.name, address: name,
-      stage, sum, paid, createdAt: addDays(t, -45), deadline: addDays(t, days),
-      foremanId: 'u3', managerId: 'u2', comment: '', rooms: [], pays: [], docs: [], reports: [], photos: [], history: []
+  /* ---------- лента клиента: комментарии клиента + история всех его заявок ---------- */
+  function clientFeed(c, deals, cap){
+    var L = [];
+    ((c && c.hist) || []).forEach(function(x){ L.push({ at:x.at, t:x.t, src:'' }); });
+    (deals || []).forEach(function(d){ (d.hist || []).forEach(function(x){ L.push({ at:x.at, t:x.t, src:d.id }); }); });
+    L.sort(function(a, b){ return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+    return L.slice(0, cap || 30);
+  }
+
+  /* ---------- права: видит ли сотрудник заявку ----------
+     l — уровень права crm ('all'|true|'own'|false), meId — id сотрудника, d — заявка,
+     o — связанный объект (или null), mineO — объект закреплён за сотрудником. */
+  function seeDeal(l, meId, d, o, mineO){
+    if (l === 'all' || l === true) return true;
+    if (l !== 'own') return false;
+    return d.mgr === meId || !!(o && mineO);
+  }
+
+  /* ---------- защита от дублей: существующий клиент по телефону/email (только поиск) ---------- */
+  function findClientByContacts(clients, q){
+    q = q || {};
+    var k = phoneKey(q.phone), em = normTxt(q.email).trim(), out = [];
+    (clients || []).forEach(function(c){
+      var why = [];
+      if (k && phoneKey(c.phone) === k) why.push('phone');
+      if (em && normTxt(c.email).trim() === em) why.push('email');
+      if (why.length) out.push({ c:c, why:why });
     });
-    const o1 = obj('ДМ-0141', 'ЖК «Академический», 12-304 · 64 м²', clients[0], 'rough', 1180000, 400000, 24);
-    const o2 = obj('ДМ-0142', 'ул. Малышева, 51 · 42 м²', clients[1], 'clean', 780000, 700000, 5);
-    const o3 = obj('ДМ-0143', 'ЖК «Соболев», 7-88 · 87 м²', clients[2], 'estimate', 1650000, 0, 75);
-    const o4 = obj('ДМ-0144', 'ул. Вайнера, 9 · 55 м²', clients[3], 'measure', 0, 0, 90);
-    o1.rooms = [{ id: uid('r'), name: 'Кухня-гостиная', a: 7.2, b: 4.1, h: 2.7, lines: [] }];
-    const room = o1.rooms[0];
-    const addLine = (workName, q) => {
-      const w = db.works.find(x => x.name === workName);
-      room.lines.push({ id: uid('l'), kind: 'work', refId: w.id, name: w.name, unit: w.unit, price: w.price, qty: q, amount: round2(q * w.price) });
+    return out;
+  }
+
+  /* ---------- строка этапов заказа: обращение → клиент → заявка → объект → смета → договор → оплата → работы ----------
+     d — заявка, c — клиент, ob — связанный объект (или null), calc — {total, inc} (или null),
+     isFirst(d) — заявка ещё на первом этапе воронки.
+     Возвращает {steps:[{k,label,state,view,arg}], current, lost}; state: done|cur|todo. */
+  function orderSteps(d, c, ob, calc, isFirst){
+    var lost = d.junk ? 'Не целевая' : (d.stage === 'Отказ' ? 'Отказ' : '');
+    var hasObj = !!(ob && d.oid), inc = calc ? +calc.inc || 0 : 0;
+    var sent = hasObj && ['Отправлена', 'Утверждена', 'В работе', 'Сдан'].indexOf(ob.status) > -1;
+    var dogovor = hasObj && !!(ob.contractAt || ob.approved || ob.status === 'В работе' || ob.status === 'Сдан');
+    var done = {
+      lead: true,
+      client: !!(c && c.phone),
+      deal: hasObj || !isFirst(d),
+      obj: hasObj,
+      smeta: sent,
+      dogovor: dogovor,
+      oplata: hasObj && inc > 0,
+      raboty: hasObj && ob.status === 'Сдан'
     };
-    addLine('Штукатурка по маякам', 74); addLine('Шпатлёвка под обои', 74); addLine('Стяжка пола до 50 мм', 29.5);
-    o1.pays = [{ id: uid('p'), date: addDays(t, -20), kind: 'in', sum: 400000, note: 'Аванс по договору' }];
-    o2.pays = [{ id: uid('p'), date: addDays(t, -10), kind: 'in', sum: 700000, note: 'Оплата этапов 1–3' }];
-    db.objects = [o1, o2, o3, o4];
-    db.tasks = [
-      { id: uid('t'), title: 'Согласовать плитку для санузла', objId: o1.id, assignee: 'u2', due: addDays(t, 1), done: false, prior: 'high' },
-      { id: uid('t'), title: 'Заказать шпатлёвку — 12 мешков', objId: o1.id, assignee: 'u3', due: t, done: false, prior: 'mid' },
-      { id: uid('t'), title: 'Отправить смету заказчику', objId: o3.id, assignee: 'u2', due: addDays(t, -1), done: false, prior: 'high' },
-      { id: uid('t'), title: 'Фотоотчёт чистовой отделки', objId: o2.id, assignee: 'u3', due: addDays(t, 2), done: false, prior: 'mid' },
-      { id: uid('t'), title: 'Выезд на замер', objId: o4.id, assignee: 'u3', due: addDays(t, 3), done: false, prior: 'mid' }
+    var DEF = [
+      ['lead', 'Обращение', 'deal', d.id],
+      ['client', 'Клиент', 'client', d.cid],
+      ['deal', 'Заявка', 'deal', d.id],
+      ['obj', 'Объект', hasObj ? 'obj' : 'deal', hasObj ? ob.id : d.id],
+      ['smeta', 'Смета', 'obj', hasObj ? ob.id + '|smeta' : ''],
+      ['dogovor', 'Договор', 'obj', hasObj ? ob.id + '|docs' : ''],
+      ['oplata', 'Оплата', 'obj', hasObj ? ob.id + '|money' : ''],
+      ['raboty', 'Работы', 'obj', hasObj ? ob.id + '|money' : '']
     ];
-    db.stock = [
-      { id: uid('s'), date: addDays(t, -6), mat: db.materials[0].id, kind: 'in', qty: 4, price: 950, total: 3800, objId: o1.id, note: 'Закупка по объекту' },
-      { id: uid('s'), date: addDays(t, -2), mat: db.materials[0].id, kind: 'out', qty: 2, objId: o1.id, note: 'Выдача прорабу' }
-    ];
-    db.general = [{ id: uid('p'), date: addDays(t, -15), kind: 'out', sum: 60000, cat: 'Аренда офиса', note: 'Аренда за месяц' }];
-    db.salaryRules = [{ id: uid('sr'), userId: 'u3', kind: 'percent', base: 5, advance: 30000 }, { id: uid('sr'), userId: 'u4', kind: 'fixed', base: 4500, advance: 20000 }];
-    db.chats = [{ id: 'general', name: 'Общий чат', msgs: [
-      { id: uid('cm'), userId: 'u2', name: 'Мария Соколова', text: 'Коллеги, доброе утро! По Академическому сегодня привозят штукатурку.', ts: Date.now() - 3600e3 * 5 },
-      { id: uid('cm'), userId: 'u3', name: 'Игорь Прохоров', text: 'Принял, встречу машину после 12:00.', ts: Date.now() - 3600e3 * 4 }
-    ] }];
-    db.reviews = [
-      { id: uid('rv'), name: 'Екатерина М.', text: 'Ремонт двушки под ключ за 2,5 месяца. Смета не выросла ни на рубль, прораб присылал фото каждый вечер.', rating: 5, obj: 'ЖК «Академический»' },
-      { id: uid('rv'), name: 'Сергей Л.', text: 'Понравилось, что все этапы видны в личном кабинете. Оплачивали поэтапно, без сюрпризов.', rating: 5, obj: 'ул. Малышева' },
-      { id: 'demo-rv3', name: 'Антон Г.', text: 'Сделали черновую и электрику за месяц. Бригада аккуратная, мусор вывозили сразу.', rating: 4, obj: 'ЖК «Соболев»' }
-    ];
-    db.settings.landingReviews = db.reviews.map(r => r.id);
-    return db;
+    var cur = '';
+    if (!lost) for (var i = 0; i < DEF.length; i++){ if (!done[DEF[i][0]]){ cur = DEF[i][0]; break; } }
+    return { steps:DEF.map(function(s){ return { k:s[0], label:s[1], state:done[s[0]] ? 'done' : s[0] === cur ? 'cur' : 'todo', view:s[2], arg:s[3] }; }), current:cur, lost:lost };
   }
 
-  /* ---------- Экспорт ---------- */
-  window.CRM = {
-    uid, round2, today, addDays, asLocalDate, dateISO, monthISO, shiftMonth, nnum,
-    STAGES, ROLES, calculators, store, seedDemo,
-    stockBalance, stockSummary, cashLedger,
-    version: 'f5fix001'
-  };
-})();
+  /* ---------- «требуют внимания»: заказ (смета, договор, оплаты, старт работ) ----------
+     o: {today, calcOf(ob)→{inc,total}, dealOf(ob)→заявка|null, daysOf(d)→дней на этапе, rotOf(d)→норма дней (0 — без нормы)}.
+     Предупреждает только по существующим данным: без нормы этапа или без утверждения — молчит. */
+  function attnOrders(objs, o){
+    var A = [];
+    (objs || []).forEach(function(ob){
+      if (ob.status === 'Сдан' || ob.status === 'Отказ') return;
+      var d = o.dealOf(ob), nm = (ob.name || 'Объект') + (ob.num ? ' (№' + ob.num + ')' : '');
+      var C = o.calcOf(ob) || {};
+      if (ob.status === 'Отправлена' && d){
+        var rot = +o.rotOf(d) || 0, days = o.daysOf(d);
+        if (rot > 0 && days > rot) A.push({ grp:'order', sev:'y', icon:'pdf', text:'Смета без движения ' + days + ' дн. (норма ' + rot + '): ' + nm, dealId:d.id, objId:ob.id });
+      }
+      if (ob.approved && !(+C.inc > 0) && String(ob.approved.at || '') < o.today)
+        A.push({ grp:'order', sev:'y', icon:'coin', text:'Договор подписан, оплат пока нет: ' + nm, dealId:d && d.id, objId:ob.id });
+      if (ob.status === 'Утверждена' && +C.inc > 0)
+        A.push({ grp:'order', sev:'y', icon:'hard', text:'Оплата получена, работы не начаты: ' + nm, dealId:d && d.id, objId:ob.id });
+    });
+    return A;
+  }
+
+  /* ---------- автоправила этапов: план действий без побочных эффектов ----------
+     Правила с флагом off пропускаются. Автозадачи (task/task2) не дублируются:
+     если открытая задача с тем же ключом уже есть (ctx.open), действие пропускается.
+     Ключ включает этап, поэтому одинаковый текст на разных этапах — разные задачи. */
+  function ruleKey(r){ return [r.act, r.text || '', +r.days || 0, r.who || ''].join('|'); }
+  function planRules(rules, ctx){
+    ctx = ctx || {}; var open = ctx.open || {}, stage = ctx.stage || '', out = [];
+    (rules || []).forEach(function(r){
+      if (!r || r.off) return;
+      var k = stage + '|' + ruleKey(r);
+      if ((r.act === 'task' || r.act === 'task2') && open[k]) return;
+      out.push({ act:r.act, text:r.text || '', days:+r.days || 0, who:r.who || '', key:k });
+    });
+    return out;
+  }
+
+  /* ---------- напоминания для колокольчика (вычисляются из живых данных, не хранятся) ----------
+     tasks: [{due, done, who, title, did}], deals: [{id, next, todo, mgr, name}].
+     o: {today, me, boss, fdate}. Просроченное и сегодняшнее; чужое — только руководителю. */
+  function reminders(tasks, deals, o){
+    var out = [], fd = o.fdate || function(x){ return x; };
+    (tasks || []).forEach(function(t){
+      if (!t || t.done || !t.due) return;
+      if (!o.boss && t.who !== o.me) return;
+      if (t.due < o.today) out.push({ sev:'r', icon:'cal', text:'Просрочено: ' + t.title + ' (' + fd(t.due) + ')', view:t.did ? 'deal' : 'cal', arg:t.did || t.due });
+      else if (t.due === o.today) out.push({ sev:'y', icon:'cal', text:'Сегодня: ' + t.title, view:t.did ? 'deal' : 'cal', arg:t.did || t.due });
+    });
+    (deals || []).forEach(function(d){
+      if (!d || !d.next) return;
+      if (!o.boss && d.mgr !== o.me) return;
+      if (d.next < o.today) out.push({ sev:'r', icon:'phone', text:'Просрочен следующий шаг: ' + (d.todo || 'связаться') + ' — ' + d.name, view:'deal', arg:d.id });
+      else if (d.next === o.today) out.push({ sev:'y', icon:'phone', text:'Следующий шаг сегодня: ' + (d.todo || 'связаться') + ' — ' + d.name, view:'deal', arg:d.id });
+    });
+    return out;
+  }
+
+  /* ---------- защита формы от случайного закрытия ----------
+     Сравнение снимков полей: before — при открытии (или после сохранения), now — текущее.
+     Элементы [тип, значение]; checkbox/radio хранят boolean. Новые пустые поля не считаются изменением. */
+  /* Быстрый приём обращения: чистые данные и понятные ошибки без побочных эффектов. */
+  function intake(data, today){
+    data = data || {}; var clean = {}, errors = [];
+    ['name', 'phone', 'email', 'addr', 'src', 'what', 'area', 'next', 'todo', 'measure', 'notes'].forEach(function(k){ clean[k] = String(data[k] == null ? '' : data[k]).trim(); });
+    if (!clean.name) errors.push('Укажите имя клиента');
+    if (!phoneKey(clean.phone)) errors.push('Укажите полный телефон клиента');
+    if (clean.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email)) errors.push('Проверьте адрес электронной почты');
+    if (clean.measure && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(clean.measure)) errors.push('Проверьте дату и время замера');
+    clean.next = clean.measure ? clean.measure.slice(0, 10) : clean.next || String(today || '');
+    clean.todo = clean.measure && (!clean.todo || clean.todo === 'Перезвонить') ? 'Провести замер' : clean.todo || 'Перезвонить';
+    return { ok:!errors.length, errors:errors, data:clean };
+  }
+
+  /* Сводка списка объектов и контрольные признаки строк сметы. Только вычисления, данных не меняют. */
+  function objectsSummary(items){
+    var out = { count:0, total:0, received:0, debt:0, profit:0 };
+    (items || []).forEach(function(x){
+      if (!x) return;
+      var total = +x.total || 0, received = +x.received || 0;
+      out.count++;
+      out.total += total;
+      out.received += received;
+      out.debt += Math.max(0, total - received);
+      out.profit += +x.profit || 0;
+    });
+    return out;
+  }
+
+  function estimateAudit(rooms){
+    var out = { lines:0, done:0, noPrice:[], noWho:[], notDone:[], doneIds:[] };
+    (rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){
+      if (!l) return;
+      out.lines++;
+      if (l.done){ out.done++; out.doneIds.push(l.id); } else out.notDone.push(l.id);
+      if (!(+l.price > 0)) out.noPrice.push(l.id);
+      if (!l.ty && !l.who) out.noWho.push(l.id);
+    }); });
+    return out;
+  }
+
+  /* Разделы сметы — дополнительная классификация строк. Помещения остаются источником объёмов. */
+  function estimateSectionName(line, sections, works){
+    line = line || {}; var defs = sections || [], ws = works || [], i;
+    if (line.secId) for (i = 0; i < defs.length; i++) if (defs[i] && defs[i].id === line.secId && String(defs[i].name || '').trim()) return String(defs[i].name).trim();
+    if (String(line.secName || '').trim()) return String(line.secName).trim();
+    if (String(line.secId || '').indexOf('cat:') === 0) return String(line.secId).slice(4) || 'Прочее';
+    if (line.secId === 'other') return 'Прочее';
+    for (i = 0; i < ws.length; i++) if (ws[i] && ws[i].id === line.wid) return String(ws[i].sec || '').trim() || 'Прочее';
+    return 'Прочее';
+  }
+
+  function estimateSections(rooms, sections, works){
+    var defs = (sections || []).filter(function(s){ return s && s.id && String(s.name || '').trim(); }), out = [], by = {};
+    function add(id, name, custom){
+      var key = String(id || 'other');
+      if (by[key]) return by[key];
+      var s = { id:key, name:String(name || 'Прочее').trim() || 'Прочее', custom:!!custom, count:0, done:0, items:[] };
+      by[key] = s; out.push(s); return s;
+    }
+    defs.forEach(function(d){ add(d.id, d.name, true); });
+    (rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){
+      if (!l) return;
+      var name = estimateSectionName(l, defs, works), id = l.secId || '', custom = null;
+      for (var i = 0; i < defs.length; i++) if (defs[i].id === id || (!id && defs[i].name === name)){ custom = defs[i]; break; }
+      if (custom) id = custom.id;
+      else if (!id) id = l.secName ? 'custom:' + name : name === 'Прочее' && !(works || []).some(function(w){ return w && w.id === l.wid && w.sec === name; }) ? 'other' : 'cat:' + name;
+      var s = add(id, name, id !== 'other' && String(id).indexOf('cat:') !== 0);
+      s.count++; if (l.done) s.done++;
+      s.items.push({ roomId:r.id || '', lineId:l.id || '' });
+    }); });
+    return out;
+  }
+
+  function fieldsChanged(before, now){
+    var n = Math.min(before.length, now.length), i;
+    for (i = 0; i < n; i++) if (String(before[i][1]) !== String(now[i][1])) return true;
+    if (before.length > now.length) return true;
+    for (i = before.length; i < now.length; i++){ var v = now[i][1]; if (v !== '' && v !== false && v != null) return true; }
+    return false;
+  }
+
+  /* Календарные даты принадлежат пользователю, а не UTC. Timestamp по-прежнему хранится в ISO. */
+  function asLocalDate(d){
+    if (d == null) return new Date();
+    if (Object.prototype.toString.call(d) === '[object Date]') return d;
+    if (typeof d === 'string'){
+      var m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(+m[1], +m[2] - 1, +m[3], 12);
+    }
+    return new Date(d);
+  }
+  function dateISO(d){
+    if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+    var x = asLocalDate(d); if (isNaN(x.getTime())) return '';
+    return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+  }
+  function monthISO(d){ return dateISO(d).slice(0, 7); }
+  function addDays(d, n){ var x = asLocalDate(d); x.setDate(x.getDate() + (+n || 0)); return dateISO(x); }
+  function shiftMonth(d, n){
+    var x = asLocalDate(d); return monthISO(new Date(x.getFullYear(), x.getMonth() + (+n || 0), 1, 12));
+  }
+
+  function stockBalance(movements){
+    var out = {};
+    (movements || []).forEach(function(m){ out[m.mid] = (out[m.mid] || 0) + (m.kind === 'in' ? 1 : -1) * (+m.qty || 0); });
+    return out;
+  }
+
+  /* Средняя фактическая цена остатка. Нулевая цена приёмки не обнуляет уже известную себестоимость. */
+  function stockSummary(movements, materials){
+    var mats = (materials || []).slice(), byMat = {}, state = {}, order = [];
+    mats.forEach(function(m){ byMat[m.id] = m; order.push(m.id); });
+    (movements || []).forEach(function(m){ if (!byMat[m.mid]){ byMat[m.mid] = { id:m.mid, name:'Материал недоступен', unit:'', price:0, missing:true }; order.push(m.mid); } });
+    order.forEach(function(id){ state[id] = { qty:0, cost:0 }; });
+    (movements || []).map(function(m, i){ return { m:m, i:i }; }).sort(function(a, b){ return String(a.m.d || '').localeCompare(String(b.m.d || '')) || a.i - b.i; }).forEach(function(x){
+      var m = x.m, s = state[m.mid]; if (!s) return;
+      var q = +m.qty || 0, mat = byMat[m.mid];
+      if (m.kind === 'in'){
+        var price = +m.price || s.cost || +mat.price || 0, next = s.qty + q;
+        if (q > 0 && next > 0) s.cost = Math.max(0, (s.qty * s.cost + q * price) / next);
+        else if (!s.cost) s.cost = price;
+        s.qty = next;
+      } else s.qty -= q;
+    });
+    var items = order.map(function(id){
+      var m = byMat[id], s = state[id], min = +m.min || 0;
+      return { material:m, id:id, balance:s.qty, min:min, cost:s.cost || +m.price || 0, value:s.qty * (s.cost || +m.price || 0), low:min > 0 && s.qty <= min, negative:s.qty < 0 };
+    });
+    return { items:items, value:items.reduce(function(a, x){ return a + x.value; }, 0), low:items.filter(function(x){ return x.low; }).length,
+      negative:items.filter(function(x){ return x.negative; }).length, inStock:items.filter(function(x){ return x.balance > 0; }).length };
+  }
+
+  function cashLedger(objects, general){
+    var rows = [], seq = 0;
+    (objects || []).forEach(function(o){ (o.pays || []).forEach(function(p){ rows.push({ id:p.id || '', d:p.d || '', kind:p.kind || '', cat:p.cat || '', sum:+p.sum || 0, note:p.note || '', who:p.who || '', oid:o.id || '', onum:o.num || '', oname:o.name || '', source:'object', payment:p, object:o, seq:seq++ }); }); });
+    (general || []).forEach(function(p){ rows.push({ id:p.id || '', d:p.d || '', kind:p.kind || '', cat:p.cat || '', sum:+p.sum || 0, note:p.note || '', who:p.who || '', oid:'', onum:'', oname:'Общие операции компании', source:'general', payment:p, object:null, seq:seq++ }); });
+    return rows.sort(function(a, b){ return String(b.d).localeCompare(String(a.d)) || b.seq - a.seq; });
+  }
+
+  return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
+    dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
+    findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
+    ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
+    estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
+    dateISO:dateISO, monthISO:monthISO, addDays:addDays, shiftMonth:shiftMonth,
+    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger };
+});
