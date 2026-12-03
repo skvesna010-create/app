@@ -50,3 +50,8 @@ test('deal panel keeps the phone, stages and customer path readable', () => {
   assert.match(css, /\.mst\{min-width:0/);
   assert.match(css, /\.peek \.pb\{overflow-x:hidden/);
 });
+
+test('long titles, client contacts and task metadata stay fully visible', () => {
+  assert.match(css, /#ttl\{[^}]*display:block[^}]*white-space:normal[^}]*overflow:visible[^}]*-webkit-line-clamp:unset/);
+  assert.match(css, /\.chead \.grow small,\.cli \.grow small,\.task \.grow small,\.att \.grow small\{[^}]*white-space:normal[^}]*overflow:visible[^}]*text-overflow:clip/);
+});
