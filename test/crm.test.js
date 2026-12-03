@@ -134,7 +134,7 @@ test('клиент: ответственный — с самой свежей а
 test('клиент: следующий контакт — ближайший шаг среди активных заявок, просрочки считаются', () => {
   const c = { id: 'c1' };
   const isFinal = d => d.stage === 'Договор' || d.stage === 'Отказ';
-  const d1 = deal({ id: 'd1', at: '2026-12-01', next: '2026-12-15', todo: 'Перезвонить', tasks: [{ id: 't1', due: '2026-12-08', title: 'A', done: false }] });
+  const d1 = deal({ id: 'd1', at: '2026-12-01', next: '2026-12-15', todo: 'Позвонить', tasks: [{ id: 't1', due: '2026-12-08', title: 'A', done: false }] });
   const d2 = deal({ id: 'd2', at: '2026-12-02', next: '2026-12-12', tasks: [{ id: 't2', due: '2026-12-20', title: 'B', done: false }, { id: 't3', due: '2026-12-01', title: 'C', done: true }] });
   const s = CRM.clientSummary(c, [d1, d2], [{ id: 'g1', did: 'd2', due: '2026-12-09', done: false }, { id: 'g2', did: 'чужая', due: '2026-12-01', done: false }], isFinal, TD);
   assert.strictEqual(s.next.due, '2026-12-12');
