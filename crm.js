@@ -201,6 +201,19 @@
   /* ---------- защита формы от случайного закрытия ----------
      Сравнение снимков полей: before — при открытии (или после сохранения), now — текущее.
      Элементы [тип, значение]; checkbox/radio хранят boolean. Новые пустые поля не считаются изменением. */
+  /* Быстрый приём обращения: чистые данные и понятные ошибки без побочных эффектов. */
+  function intake(data, today){
+    data = data || {}; var clean = {}, errors = [];
+    ['name', 'phone', 'email', 'addr', 'src', 'what', 'area', 'next', 'todo', 'measure', 'notes'].forEach(function(k){ clean[k] = String(data[k] == null ? '' : data[k]).trim(); });
+    if (!clean.name) errors.push('Укажите имя клиента');
+    if (!phoneKey(clean.phone)) errors.push('Укажите полный телефон клиента');
+    if (clean.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email)) errors.push('Проверьте адрес электронной почты');
+    if (clean.measure && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(clean.measure)) errors.push('Проверьте дату и время замера');
+    clean.next = clean.measure ? clean.measure.slice(0, 10) : clean.next || String(today || '');
+    clean.todo = clean.measure && (!clean.todo || clean.todo === 'Перезвонить') ? 'Провести замер' : clean.todo || 'Перезвонить';
+    return { ok:!errors.length, errors:errors, data:clean };
+  }
+
   function fieldsChanged(before, now){
     var n = Math.min(before.length, now.length), i;
     for (i = 0; i < n; i++) if (String(before[i][1]) !== String(now[i][1])) return true;
@@ -212,5 +225,5 @@
   return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
     dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
     findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
-    ruleKey:ruleKey, planRules:planRules, reminders:reminders, fieldsChanged:fieldsChanged };
+    ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, fieldsChanged:fieldsChanged };
 });

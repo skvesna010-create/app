@@ -47,7 +47,7 @@ test('поиск: по почте, ИНН, ОГРН и паспорту', () => 
 });
 
 test('поиск: короткий цифровой запрос не ищет по телефону, пустой — возвращает всех', () => {
-  assert.deepStrictEqual(CRM.searchClients(CLIENTS, '999').length, 0);
+  assert.strictEqual(CRM.searchClients(CLIENTS, '999').length, 0);
   assert.strictEqual(CRM.searchClients(CLIENTS, '').length, 3);
   assert.strictEqual(CRM.searchClients(CLIENTS, '  ').length, 3);
 });
@@ -158,7 +158,7 @@ test('изменение заявки и задач меняет сводку и
   d.tasks[0].done = true;                                                               // задачу выполнили
   s = CRM.clientSummary({ id: 'c1' }, [d], [], isFinal, TD);
   assert.strictEqual(s.openTasks, 0);
-  d.stage = 'Договор';                                                                  // заявка завершилась — из внимания уходит
+  d.stage = 'Договор';                                                                  // заявка завершилась
   assert.deepStrictEqual(CRM.attnDeals([d], OPTS), []);
 });
 
@@ -186,4 +186,27 @@ test('права: видимость заявки по уровню crm', () => 
   assert.strictEqual(CRM.seeDeal('own', 'u2', d, { id: 'o1' }, true), true, 'чужая заявка, но объект закреплён за сотрудником');
   assert.strictEqual(CRM.seeDeal(false, 'u1', d, null, false), false, 'без права crm заявки не видны');
   assert.strictEqual(CRM.seeDeal('none', 'u1', d, null, false), false);
+});
+
+/* ---------- быстрый приём обращения ---------- */
+test('приём обращения: очищает поля и планирует первый контакт на сегодня', () => {
+  const r = CRM.intake({ name:'  Анна  ', phone:'8 (900) 123-45-67', what:'  Ремонт квартиры  ' }, TD);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.data.name, 'Анна');
+  assert.strictEqual(r.data.what, 'Ремонт квартиры');
+  assert.strictEqual(r.data.next, TD);
+  assert.strictEqual(r.data.todo, 'Перезвонить');
+});
+
+test('приём обращения: дата замера становится следующим шагом', () => {
+  const r = CRM.intake({ name:'Иван', phone:'+7 900 111-22-33', measure:'2026-12-12T11:30', next:TD, todo:'Перезвонить' }, TD);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.data.next, '2026-12-12');
+  assert.strictEqual(r.data.todo, 'Провести замер');
+});
+
+test('приём обращения: не пропускает пустое имя, короткий телефон и неверную почту', () => {
+  const r = CRM.intake({ name:'', phone:'123', email:'broken@', measure:'не дата' }, TD);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.errors.length, 4);
 });
