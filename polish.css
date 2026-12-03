@@ -1,0 +1,145 @@
+/* Production polish: loaded after the design system, without changing CRM data or workflows. */
+:root{
+  font-synthesis:none;
+  text-rendering:optimizeLegibility;
+}
+html{max-width:100%;overflow-x:hidden}
+body{max-width:100%;overflow-x:hidden}
+img,svg,canvas,video{max-width:100%}
+button,input,select,textarea{font:inherit}
+button,.btn,.nb{touch-action:manipulation}
+
+/* Flex and grid children must be allowed to shrink instead of forcing wide screens. */
+.wrap,.main,.hdr .wrap,.hdr,.brand,.nav,.hero,.kpis,.kpi,.fbar,.board,.dcol,.dcards,
+.card,.card .row,.tblwrap,.dpane,.dpbody,.dside,.dcol .fr,.al,.fh,.fw,.fw2,
+.cell,.mat,.mat .row,.sum,.acts,.act,.sbar,.mwin,.mhead,.mbody,.tgrid,.toolbar{
+  min-width:0;
+}
+.card,.kpi,.dcol,.dpane,.dside,.mwin,.mat,.tblwrap,.al,.hero,.fbar,.tcell{max-width:100%}
+
+/* Long names, addresses, comments and generated document titles stay inside their blocks. */
+.fh b,.fw b,.card h3,.card .row,.card .s,.dcol b,.dcol .s,.dcol .fr,
+.al b,.al span,.cell>div,.mat .row>div,.mat .row>b,.tgrid .tc b,.tgrid .tc .s,
+.mhead b,.mhead small,.dpbody p,.dpbody li,.sum,.fbar>span,.hero b,.hero p{
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.card .row>*,.dcol .fr>*,.mat .row>*,.cell>*,.sum>*,.acts>*,.act>*{min-width:0}
+.fh{align-items:flex-start;gap:8px}
+.fh b{flex:1 1 auto;line-height:1.35}
+.fw b{line-height:1.35}
+.mhead b{line-height:1.35}
+.mhead small{display:block;margin-top:3px;line-height:1.4;white-space:normal}
+.al b,.cell b,.mat b{line-height:1.35}
+
+/* Numeric data is aligned and remains legible at both large and small widths. */
+.num,.kpi b,.kpi .up,.kpi .dn,.card .num,.mat .num,.sum b,.tbl td.num,.tbl th.num{
+  font-variant-numeric:tabular-nums lining-nums;
+}
+.kpi b{display:block;font-size:clamp(17px,1.45vw,21px);line-height:1.18;letter-spacing:-.025em;overflow-wrap:anywhere}
+.kpi .up,.kpi .dn{line-height:1.35;overflow-wrap:anywhere}
+.sum b{line-height:1.25;white-space:normal}
+.tbl th,.tbl td{vertical-align:top;line-height:1.4}
+.tbl td{overflow-wrap:anywhere}
+.tblwrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+
+/* Controls never exceed their container; captions may wrap rather than clip. */
+.inp,.sel,.btn,.nb{max-width:100%}
+.inp,.sel{min-width:0}
+textarea.inp{min-height:84px;resize:vertical}
+.btn,.nb{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.btn{min-height:36px}
+.fbar{flex-wrap:wrap}
+.fbar .inp,.fbar .sel{min-width:min(180px,100%)}
+.acts,.act,.toolbar{flex-wrap:wrap}
+.nav{max-width:100%}
+.brand b,.brand small{white-space:normal;overflow-wrap:anywhere}
+
+/* Drawers and dialogs use the available viewport, including mobile browser chrome. */
+.drawer,.dpane{max-width:100vw}
+.dpane,.dpbody,.dside{min-width:0}
+.dpbody,.mbody{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.mwin{max-height:calc(100dvh - 32px);overflow:hidden}
+.mbody{min-height:0}
+.toast{max-width:calc(100vw - 32px);white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+
+/* Keyboard navigation remains visible with every control variant. */
+.btn:focus-visible,.nb:focus-visible,.inp:focus-visible,.sel:focus-visible,
+.card:focus-visible,.al:focus-visible,.cell:focus-visible,.mat:focus-visible{
+  outline:2px solid var(--blue,#377dff);
+  outline-offset:2px;
+}
+
+@media (max-width:1280px){
+  .hdr .wrap{gap:10px}
+  .hdr{gap:10px}
+  .nav{gap:2px}
+  .nb{padding:7px 9px}
+  .brand small{max-width:240px}
+  .dpane{grid-template-columns:minmax(0,1.65fr) minmax(250px,.85fr)}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:1024px){
+  .wrap{width:calc(100% - 32px)}
+  .main{padding:18px 0 32px}
+  .board{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dpane{grid-template-columns:minmax(0,1fr)}
+  .dside{border-left:0;border-top:1px solid var(--line,#e5e7eb)}
+  .dpbody,.dside{max-height:none}
+  .tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mwin{width:min(760px,calc(100vw - 24px))}
+}
+@media (max-width:768px){
+  .wrap{width:calc(100% - 24px)}
+  .hdr .wrap{padding-top:8px;padding-bottom:8px}
+  .hdr{flex-wrap:wrap}
+  .brand{flex:1 1 180px}
+  .brand small{max-width:100%}
+  .nav{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:3px;scrollbar-width:thin}
+  .nb{flex:0 0 auto;white-space:nowrap}
+  .main{padding-top:14px}
+  .hero{padding:16px}
+  .hero .row{align-items:flex-start;flex-wrap:wrap}
+  .hero .acts{width:100%}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .kpi{padding:12px}
+  .fbar>span{width:100%;margin-bottom:2px}
+  .fbar .inp,.fbar .sel{flex:1 1 160px}
+  .board{grid-template-columns:minmax(0,1fr)}
+  .dcol{padding:12px}
+  .card .row{align-items:flex-start;flex-wrap:wrap}
+  .card .row>.acts{margin-left:0;width:100%}
+  .acts .btn,.act .btn{min-height:38px}
+  .drawer{width:100vw}
+  .dpane{display:block}
+  .dside{padding:14px}
+  .mwin{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+  .mhead{align-items:flex-start;gap:8px;padding:12px 14px}
+  .mbody{padding:14px}
+  .tgrid{grid-template-columns:minmax(0,1fr)}
+  .toast{left:16px;right:16px;bottom:16px;transform:none;max-width:none;text-align:center}
+}
+@media (max-width:480px){
+  .wrap{width:calc(100% - 20px)}
+  .hero{padding:14px}
+  .hero b{font-size:20px;line-height:1.25}
+  .kpis{gap:7px}
+  .kpi{padding:11px 10px}
+  .kpi b{font-size:18px;letter-spacing:-.02em}
+  .fbar .inp,.fbar .sel{flex-basis:100%}
+  .fbar .btn{flex:1 1 auto}
+  .card,.dcol{padding:12px}
+  .card .btn,.acts .btn,.act .btn{min-height:40px}
+  .dpbody{padding:12px}
+  .tbl th,.tbl td{padding:9px 8px}
+}
+@media (max-width:360px){
+  .wrap{width:calc(100% - 16px)}
+  .hero,.card,.dcol,.kpi{padding:10px}
+  .kpis{grid-template-columns:minmax(0,1fr)}
+  .kpi b{font-size:20px}
+  .btn{padding-left:10px;padding-right:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
