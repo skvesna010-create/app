@@ -214,6 +214,33 @@
     return { ok:!errors.length, errors:errors, data:clean };
   }
 
+  /* Сводка списка объектов и контрольные признаки строк сметы. Только вычисления, данных не меняют. */
+  function objectsSummary(items){
+    var out = { count:0, total:0, received:0, debt:0, profit:0 };
+    (items || []).forEach(function(x){
+      if (!x) return;
+      var total = +x.total || 0, received = +x.received || 0;
+      out.count++;
+      out.total += total;
+      out.received += received;
+      out.debt += Math.max(0, total - received);
+      out.profit += +x.profit || 0;
+    });
+    return out;
+  }
+
+  function estimateAudit(rooms){
+    var out = { lines:0, done:0, noPrice:[], noWho:[], notDone:[], doneIds:[] };
+    (rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){
+      if (!l) return;
+      out.lines++;
+      if (l.done){ out.done++; out.doneIds.push(l.id); } else out.notDone.push(l.id);
+      if (!(+l.price > 0)) out.noPrice.push(l.id);
+      if (!l.ty && !l.who) out.noWho.push(l.id);
+    }); });
+    return out;
+  }
+
   function fieldsChanged(before, now){
     var n = Math.min(before.length, now.length), i;
     for (i = 0; i < n; i++) if (String(before[i][1]) !== String(now[i][1])) return true;
@@ -225,5 +252,5 @@
   return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
     dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
     findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
-    ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, fieldsChanged:fieldsChanged };
+    ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit, fieldsChanged:fieldsChanged };
 });

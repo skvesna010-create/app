@@ -210,3 +210,27 @@ test('приём обращения: не пропускает пустое им
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.errors.length, 4);
 });
+
+test('сводка объектов: сумма, поступления, долг без минуса и плановая прибыль', () => {
+  const sum = CRM.objectsSummary([
+    { total:100000, received:30000, profit:20000 },
+    { total:50000, received:60000, profit:-5000 },
+    { total:0, received:0, profit:0 }
+  ]);
+  assert.deepEqual(sum, { count:3, total:150000, received:90000, debt:70000, profit:15000 });
+  assert.deepEqual(CRM.objectsSummary(), { count:0, total:0, received:0, debt:0, profit:0 });
+});
+
+test('контроль сметы: пустые цены и мастера, готовые и незавершённые строки', () => {
+  const audit = CRM.estimateAudit([{ id:'r1', lines:[
+    { id:'w1', name:'Работа', price:1000, who:'master', done:true },
+    { id:'w2', name:'Работа без цены', price:0, who:'', done:false },
+    { id:'m1', name:'Материал', ty:'m', price:500, who:'', done:false }
+  ] }]);
+  assert.equal(audit.lines, 3);
+  assert.equal(audit.done, 1);
+  assert.deepEqual(audit.noPrice, ['w2']);
+  assert.deepEqual(audit.noWho, ['w2']);
+  assert.deepEqual(audit.notDone, ['w2', 'm1']);
+  assert.deepEqual(audit.doneIds, ['w1']);
+});

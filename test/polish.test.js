@@ -62,3 +62,16 @@ test('desktop sidebar stays fixed and keeps its own vertical scroll', () => {
   assert.match(css, /html\.navmini \.side\{width:68px\}/);
   assert.match(css, /@media \(min-width:861px\)\{[\s\S]*?html,body\{overflow-x:clip\}/);
 });
+
+test('objects workspace loads before the isolated CRM startup', () => {
+  assert.ok(html.indexOf('src="objects-pro.js?') > html.indexOf('src="crm.js?'));
+  assert.ok(html.indexOf('src="objects-pro.js?') < html.indexOf('src="intake.js?'));
+  const intake = fs.readFileSync(path.join(root, 'intake.js'), 'utf8');
+  const objects = fs.readFileSync(path.join(root, 'objects-pro.js'), 'utf8');
+  assert.match(intake, /window\.DPRO_PATCHES/);
+  assert.match(objects, /\/\* ================= запуск =================/);
+  assert.ok(objects.includes("$('.smtot, .smsum', w)"));
+  assert.match(css, /\.objkpis\{/);
+  assert.match(css, /\.smfind\{/);
+  assert.match(css, /\.smquick\{/);
+});
