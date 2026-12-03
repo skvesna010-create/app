@@ -162,7 +162,55 @@
     return A;
   }
 
+  /* ---------- автоправила этапов: план действий без побочных эффектов ----------
+     Правила с флагом off пропускаются. Автозадачи (task/task2) не дублируются:
+     если открытая задача с тем же ключом уже есть (ctx.open), действие пропускается.
+     Ключ включает этап, поэтому одинаковый текст на разных этапах — разные задачи. */
+  function ruleKey(r){ return [r.act, r.text || '', +r.days || 0, r.who || ''].join('|'); }
+  function planRules(rules, ctx){
+    ctx = ctx || {}; var open = ctx.open || {}, stage = ctx.stage || '', out = [];
+    (rules || []).forEach(function(r){
+      if (!r || r.off) return;
+      var k = stage + '|' + ruleKey(r);
+      if ((r.act === 'task' || r.act === 'task2') && open[k]) return;
+      out.push({ act:r.act, text:r.text || '', days:+r.days || 0, who:r.who || '', key:k });
+    });
+    return out;
+  }
+
+  /* ---------- напоминания для колокольчика (вычисляются из живых данных, не хранятся) ----------
+     tasks: [{due, done, who, title, did}], deals: [{id, next, todo, mgr, name}].
+     o: {today, me, boss, fdate}. Просроченное и сегодняшнее; чужое — только руководителю. */
+  function reminders(tasks, deals, o){
+    var out = [], fd = o.fdate || function(x){ return x; };
+    (tasks || []).forEach(function(t){
+      if (!t || t.done || !t.due) return;
+      if (!o.boss && t.who !== o.me) return;
+      if (t.due < o.today) out.push({ sev:'r', icon:'cal', text:'Просрочено: ' + t.title + ' (' + fd(t.due) + ')', view:t.did ? 'deal' : 'cal', arg:t.did || t.due });
+      else if (t.due === o.today) out.push({ sev:'y', icon:'cal', text:'Сегодня: ' + t.title, view:t.did ? 'deal' : 'cal', arg:t.did || t.due });
+    });
+    (deals || []).forEach(function(d){
+      if (!d || !d.next) return;
+      if (!o.boss && d.mgr !== o.me) return;
+      if (d.next < o.today) out.push({ sev:'r', icon:'phone', text:'Просрочен следующий шаг: ' + (d.todo || 'связаться') + ' — ' + d.name, view:'deal', arg:d.id });
+      else if (d.next === o.today) out.push({ sev:'y', icon:'phone', text:'Следующий шаг сегодня: ' + (d.todo || 'связаться') + ' — ' + d.name, view:'deal', arg:d.id });
+    });
+    return out;
+  }
+
+  /* ---------- защита формы от случайного закрытия ----------
+     Сравнение снимков полей: before — при открытии (или после сохранения), now — текущее.
+     Элементы [тип, значение]; checkbox/radio хранят boolean. Новые пустые поля не считаются изменением. */
+  function fieldsChanged(before, now){
+    var n = Math.min(before.length, now.length), i;
+    for (i = 0; i < n; i++) if (String(before[i][1]) !== String(now[i][1])) return true;
+    if (before.length > now.length) return true;
+    for (i = before.length; i < now.length; i++){ var v = now[i][1]; if (v !== '' && v !== false && v != null) return true; }
+    return false;
+  }
+
   return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
     dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
-    findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders };
+    findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
+    ruleKey:ruleKey, planRules:planRules, reminders:reminders, fieldsChanged:fieldsChanged };
 });
