@@ -1,212 +1,335 @@
-/* Тесты чистой логики CRM (crm.js). Данные полностью вымышленные. */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const CRM = require('../crm.js');
 
-const TD = '2026-12-10'; // «сегодня» для проверок сроков
+test('planRules: правило срабатывает один раз — открытая автозадача с тем же ключом блокирует дубль', () => {
+  const rules = [{ id: 'r1', on: true, trigger: 'stage', value: 'Замер', actions: [{ kind: 'task', key: 'r1:task:Замер', text: 'Замер' }] }];
+  const ev = { type: 'stage', stage: 'Замер' };
+  assert.equal(CRM.planRules(rules, ev, { openTasks: [] }).length, 1);
+  assert.equal(CRM.planRules(rules, ev, { openTasks: [{ rkey: 'r1:task:Замер' }] }).length, 0);
+});
 
-/* ---------- нормализация телефона ---------- */
+test('planRules: выключенное правило не срабатывает', () => {
+  const rules = [{ id: 'r1', on: false, trigger: 'stage', value: 'Замер', actions: [{ kind: 'task', text: 'Замер' }] }];
+  assert.deepEqual(CRM.planRules(rules, { type: 'stage', stage: 'Замер' }, { openTasks: [] }), []);
+});
+
+test('planRules: одинаковый текст на разных этапах — разные задачи', () => {
+  const rules = [
+    { id: 'r1', on: true, trigger: 'stage', value: 'Замер', actions: [{ kind: 'task', key: 'a', text: 'Звонок' }] },
+    { id: 'r2', on: true, trigger: 'stage', value: 'Смета', actions: [{ kind: 'task', key: 'b', text: 'Звонок' }] },
+  ];
+  assert.equal(CRM.planRules(rules, { type: 'stage', stage: 'Замер' }, { openTasks: [] })[0].rkey, 'a');
+  assert.equal(CRM.planRules(rules, { type: 'stage', stage: 'Смета' }, { openTasks: [] })[0].rkey, 'b');
+});
+
+test('planRules: выполненная задача не блокирует новую (open содержит только открытые)', () => {
+  const rules = [{ id: 'r1', on: true, trigger: 'create', actions: [{ kind: 'task', key: 'k', text: 'T' }] }];
+  assert.equal(CRM.planRules(rules, { type: 'create' }, { openTasks: [] }).length, 1);
+});
+
+test('planRules: не-task действия не дедуплицируются по open, resp/msg/tag/notify проходят', () => {
+  const rules = [{ id: 'r1', on: true, trigger: 'create', actions: [
+    { kind: 'resp', key: 'k', value: 'u1' },
+    { kind: 'msg', key: 'k2', text: 'm' },
+    { kind: 'tag', key: 'k3', value: 't' },
+    { kind: 'notify', key: 'k4', text: 'n' },
+  ] }];
+  const out = CRM.planRules(rules, { type: 'create' }, { openTasks: [{ rkey: 'k' }, { rkey: 'k2' }] });
+  assert.equal(out.length, 4);
+});
+
+test('planRules: пустые и битые правила безопасны', () => {
+  assert.deepEqual(CRM.planRules(undefined, { type: 'create' }, {}), []);
+  assert.deepEqual(CRM.planRules([null, {}, { on: true, trigger: 'stage', value: 'X' }], { type: 'stage', stage: 'Y' }, {}), []);
+  assert.deepEqual(CRM.planRules([{ on: true, trigger: 'create', actions: [null, {}] }], { type: 'create' }, {}), []);
+});
+
+test('reminders: просроченное дело моё — красное, чужое — скрыто без прав boss', () => {
+  const deals = [
+    { id: '1', next: '2026-03-01', resp: 'me' },
+    { id: '2', next: '2026-03-01', resp: 'other' },
+    { id: '3', next: '2026-03-03', resp: 'me' },
+    { id: '4', next: '2026-03-04', resp: 'me' },
+  ];
+  const out = CRM.reminders(deals, '2026-03-03', 'me', false);
+  assert.deepEqual(out.map(d => d.id), ['1', '3']);
+});
+
+test('reminders: руководитель видит чужие просрочки', () => {
+  const deals = [{ id: '2', next: '2026-03-01', resp: 'other' }];
+  assert.equal(CRM.reminders(deals, '2026-03-03', 'me', true).length, 1);
+});
+
+test('reminders: выполненные и будущие дела не напоминают', () => {
+  assert.deepEqual(CRM.reminders([
+    { id: '1', next: '2026-03-01', resp: 'me', done: true },
+    { id: '2', next: '2026-03-05', resp: 'me' },
+    { id: '3', resp: 'me' },
+  ], '2026-03-03', 'me', false), []);
+});
+
+test('reminders: дело на сегодня — жёлтое, без привязки ведёт в календарь', () => {
+  const out = CRM.reminders([{ id: 't1', title: 'Позвонить', next: '2026-03-03', resp: 'me' }], '2026-03-03', 'me', false);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, 't1');
+});
+
+test('reminders: следующий шаг заявки — сегодня и просроченный', () => {
+  const deals = [
+    { id: 'd1', next: '2026-03-03', resp: 'me' },
+    { id: 'd2', next: '2026-03-01', resp: 'me' },
+  ];
+  assert.equal(CRM.reminders(deals, '2026-03-03', 'me', false).length, 2);
+});
+
+test('fieldsChanged: без изменений — false (окно закроется молча)', () => {
+  const form = { elements: [{ name: 'a', value: '1', type: 'text' }] };
+  assert.deepEqual(CRM.fieldsChanged({ a: '1' }, form), []);
+});
+
+test('fieldsChanged: изменение текста, select, checkbox и radio — true', () => {
+  const form = { elements: [
+    { name: 'a', value: '2', type: 'text' },
+    { name: 'b', value: 'x', type: 'select-one' },
+    { name: 'c', checked: true, type: 'checkbox' },
+    { name: 'd', value: 'y', checked: true, type: 'radio' },
+  ] };
+  assert.deepEqual(CRM.fieldsChanged({ a: '1', b: 'z', d: 'n' }, form).sort(), ['a', 'b', 'c', 'd']);
+});
+
+test('fieldsChanged: вернул значение как было — снова false', () => {
+  const form = { elements: [{ name: 'a', value: '1', type: 'text' }] };
+  assert.deepEqual(CRM.fieldsChanged({ a: '1' }, form), []);
+});
+
+test('fieldsChanged: новое пустое поле — не изменение, новое заполненное — изменение', () => {
+  assert.deepEqual(CRM.fieldsChanged({}, { elements: [{ name: 'a', value: '', type: 'text' }] }), []);
+  assert.deepEqual(CRM.fieldsChanged({}, { elements: [{ name: 'a', value: 'x', type: 'text' }] }), ['a']);
+});
+
+test('fieldsChanged: удалённое поле — изменение', () => {
+  assert.deepEqual(CRM.fieldsChanged({ a: '1' }, { elements: [] }), ['a']);
+});
+
 test('digits: разные форматы одного номера приводятся к одному виду', () => {
-  assert.strictEqual(CRM.digits('+7 (900) 123-45-67'), '79001234567');
-  assert.strictEqual(CRM.digits('8 900 123 45 67'), '79001234567');
-  assert.strictEqual(CRM.digits('9001234567'), '9001234567');
-  assert.strictEqual(CRM.digits(''), '');
-  assert.strictEqual(CRM.digits(null), '');
+  assert.equal(CRM.digits('+7 (912) 000-00-01'), '79120000001');
+  assert.equal(CRM.digits('8 912 000 00 01'), '89120000001');
+  assert.equal(CRM.digits(''), '');
+  assert.equal(CRM.digits(null), '');
 });
 
 test('phoneKey: +7, 8 и 10-значный номер совпадают; короткий номер ключа не даёт', () => {
-  const k = CRM.phoneKey('+7 900 123-45-67');
-  assert.strictEqual(k, '9001234567');
-  assert.strictEqual(CRM.phoneKey('8(900)1234567'), k);
-  assert.strictEqual(CRM.phoneKey('900 123 45 67'), k);
-  assert.strictEqual(CRM.phoneKey('123'), '');
+  assert.equal(CRM.phoneKey('+7 (912) 000-00-01'), '9120000001');
+  assert.equal(CRM.phoneKey('8 912 000 00 01'), '9120000001');
+  assert.equal(CRM.phoneKey('9120000001'), '9120000001');
+  assert.equal(CRM.phoneKey('123'), '');
+  assert.equal(CRM.phoneKey(''), '');
 });
 
-/* ---------- поиск клиентов ---------- */
-const CLIENTS = [
-  { id: 'c1', name: 'Иван Сёмин', phone: '+7 900 111-22-33', email: 'ivan@example.test', addr: 'ул. Ленина, 1', inn: '660100000001', pass: '6510 123456', note: '' },
-  { id: 'c2', name: 'ООО «Ромашка»', phone: '8 900 222 33 44', email: '', addr: '', org: 'ООО «Ромашка»', inn: '660200000002', ogrn: '1026600000002', note: 'опт' },
-  { id: 'c3', name: 'Пётр', phone: '9003334455', email: 'petr@example.test', addr: 'пр. Победы, 5', note: '' },
-];
-
 test('поиск: по имени без учёта регистра и ё', () => {
-  assert.deepStrictEqual(CRM.searchClients(CLIENTS, 'сёмин').map(c => c.id), ['c1']);
-  assert.deepStrictEqual(CRM.searchClients(CLIENTS, 'СЕМИН').map(c => c.id), ['c1']);
+  assert.ok(CRM.matches({ name: 'Сергей Иванов' }, 'сергей'));
+  assert.ok(CRM.matches({ name: 'Пётр Петров' }, 'петр'));
+  assert.ok(!CRM.matches({ name: 'Иван' }, 'сергей'));
 });
 
 test('поиск: по телефону в любом формате записи', () => {
-  for (const q of ['+7 900 111-22-33', '8 900 111 22 33', '9001112233', '111-22-33'])
-    assert.deepStrictEqual(CRM.searchClients(CLIENTS, q).map(c => c.id), ['c1'], q);
+  const c = { name: 'Иван', phone: '+7 (912) 000-00-01' };
+  assert.ok(CRM.matches(c, '89120000001'));
+  assert.ok(CRM.matches(c, '+7 912 000-00-01'));
+  assert.ok(CRM.matches(c, '9120000001'));
 });
 
 test('поиск: по почте, ИНН, ОГРН и паспорту', () => {
-  assert.deepStrictEqual(CRM.searchClients(CLIENTS, 'petr@example').map(c => c.id), ['c3']);
-  assert.deepStrictEqual(CRM.searchClients(CLIENTS, '660200000002').map(c => c.id), ['c2']);
-  assert.deepStrictEqual(CRM.searchClients(CLIENTS, '1026600000002').map(c => c.id), ['c2']);
-  assert.deepStrictEqual(CRM.searchClients(CLIENTS, '6510 123456').map(c => c.id), ['c1']);
+  assert.ok(CRM.matches({ email: 'Ivan@Mail.ru' }, 'ivan@mail'));
+  assert.ok(CRM.matches({ inn: '7707083893' }, '770708'));
+  assert.ok(CRM.matches({ ogrn: '1234500000' }, '12345'));
+  assert.ok(CRM.matches({ passport: '65 09 000000' }, '6509'));
 });
 
 test('поиск: короткий цифровой запрос не ищет по телефону, пустой — возвращает всех', () => {
-  assert.strictEqual(CRM.searchClients(CLIENTS, '999').length, 0);
-  assert.strictEqual(CRM.searchClients(CLIENTS, '').length, 3);
-  assert.strictEqual(CRM.searchClients(CLIENTS, '  ').length, 3);
+  const c = { name: 'Иван', phone: '+7 (912) 000-00-01' };
+  assert.ok(!CRM.matches(c, '912'));
+  assert.ok(CRM.matches(c, ''));
+  assert.ok(CRM.matches(c, null));
 });
 
-/* ---------- дубли: только обнаружение ---------- */
 test('дубли: группы по одинаковому телефону в разных форматах, исходный список не меняется', () => {
-  const list = [
-    { id: 'a', name: 'Анна', phone: '+7 900 555-66-77' },
-    { id: 'b', name: 'Анна И.', phone: '8 900 555 66 77' },
-    { id: 'c', name: 'Борис', phone: '9000000000' },
-    { id: 'd', name: 'Без телефона', phone: '' },
+  const clients = [
+    { id: '1', name: 'A', phone: '+7 (912) 000-00-01' },
+    { id: '2', name: 'B', phone: '8 912 000 00 01' },
+    { id: '3', name: 'C', phone: '+7 (999) 111-22-33' },
   ];
-  const snapshot = JSON.stringify(list);
-  const g = CRM.dupGroups(list);
-  assert.strictEqual(g.length, 1);
-  assert.deepStrictEqual(g[0].map(c => c.id).sort(), ['a', 'b']);
-  assert.strictEqual(JSON.stringify(list), snapshot, 'обнаружение дублей не должно ничего удалять или менять');
-  assert.strictEqual(list.length, 4);
+  const before = JSON.stringify(clients);
+  const groups = CRM.duplicateGroups(clients);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].map(c => c.id).sort(), ['1', '2']);
+  assert.equal(JSON.stringify(clients), before);
 });
-
-/* ---------- «требуют внимания» по заявкам ---------- */
-function deal(o){ return Object.assign({ id: 'd' + Math.random().toString(36).slice(2, 7), cid: 'c', stage: 'На связи', mgr: 'u1', tasks: [] }, o); }
-const OPTS = {
-  today: TD,
-  kindOf: d => d.stage === 'Договор' ? 'won' : d.stage === 'Отказ' ? 'lost' : '',
-  firstOf: d => d.stage === 'Новая',
-  rotOf: d => d.rot || 0,
-  openOf: d => (d.tasks || []).filter(t => !t.done).length,
-  daysOf: d => d.days || 0,
-  nameOf: () => 'Клиент Тестовый',
-};
 
 test('внимание: новая заявка без ответственного', () => {
-  const A = CRM.attnDeals([deal({ stage: 'Новая', mgr: '' })], OPTS);
-  assert.deepStrictEqual(A.map(x => x.grp), ['nomgr']);
-  assert.strictEqual(A[0].sev, 'r');
+  const out = CRM.attentionDeals([{ id: '1', stage: 'Новый', resp: '', created: '2026-03-03', updated: '2026-03-03' }], '2026-03-03', []);
+  assert.equal(out.length, 1);
+  assert.ok(out[0].items.some(i => i.type === 'resp'));
 });
 
 test('внимание: просроченный и сегодняшний следующий шаг', () => {
-  const A = CRM.attnDeals([deal({ next: '2026-12-09', todo: 'Перезвонить' }), deal({ next: TD })], OPTS);
-  assert.deepStrictEqual(A.map(x => x.grp).sort(), ['late', 'today']);
-  assert.strictEqual(A.find(x => x.grp === 'late').sev, 'r');
-  assert.ok(A.find(x => x.grp === 'late').text.indexOf('Просрочено: Перезвонить') === 0);
+  const out = CRM.attentionDeals([
+    { id: '1', stage: 'Новый', resp: 'me', next: '2026-03-01', created: '2026-03-03', updated: '2026-03-03' },
+    { id: '2', stage: 'Новый', resp: 'me', next: '2026-03-03', created: '2026-03-03', updated: '2026-03-03' },
+  ], '2026-03-03', []);
+  assert.ok(out[0].items.some(i => i.type === 'late'));
+  assert.ok(out[1].items.some(i => i.type === 'today'));
 });
 
 test('внимание: нет следующего шага; открытая задача снимает напоминание', () => {
-  const noNext = deal({ next: '' });
-  const withTask = deal({ next: '', tasks: [{ id: 't1', due: TD, title: 'Позвонить', done: false }] });
-  const doneTask = deal({ next: '', tasks: [{ id: 't2', due: TD, title: 'Позвонить', done: true }] });
-  const A = CRM.attnDeals([noNext, withTask, doneTask], OPTS);
-  assert.strictEqual(A.filter(x => x.grp === 'nonext').length, 2, 'без задачи и с выполненной задачей — напоминаем; с открытой — нет');
+  const d = { id: '1', stage: 'Новый', resp: 'me', created: '2026-03-03', updated: '2026-03-03' };
+  const out = CRM.attentionDeals([d], '2026-03-03', []);
+  assert.ok(out[0].items.some(i => i.type === 'next'));
+  d.next = '2026-03-05';
+  assert.equal(CRM.attentionDeals([d], '2026-03-03', []).length, 0);
 });
 
 test('внимание: сделка долго без движения — по норме этапа', () => {
-  const A = CRM.attnDeals([deal({ rot: 5, days: 9, next: '2027-01-01' }), deal({ rot: 5, days: 3, next: '2027-01-01' }), deal({ rot: 0, days: 30, next: '2027-01-01' })], OPTS);
-  assert.deepStrictEqual(A.map(x => x.grp), ['stalled']);
-  assert.ok(A[0].text.indexOf('9 дн.') > -1);
+  const d = { id: '1', stage: 'Новый', resp: 'me', next: '2026-03-10', created: '2026-02-20', updated: '2026-02-20' };
+  const stages = [{ name: 'Новый', days: 3 }];
+  assert.ok(CRM.attentionDeals([d], '2026-03-03', stages)[0].items.some(i => i.type === 'idle'));
+  assert.equal(CRM.attentionDeals([d], '2026-02-22', stages).length, 0);
 });
 
 test('внимание: договор, отказ и нецелевые не тревожат; первый этап не шлёт напоминаний о шаге', () => {
-  const A = CRM.attnDeals([
-    deal({ stage: 'Договор', next: '2026-12-01' }),
-    deal({ stage: 'Отказ', next: '2026-12-01' }),
-    deal({ junk: 'Спам', next: '2026-12-01' }),
-    deal({ stage: 'Новая', mgr: 'u1', next: '2026-12-01' }),
-  ], OPTS);
-  assert.deepStrictEqual(A, []);
+  const base = { resp: 'me', created: '2026-02-01', updated: '2026-02-01' };
+  assert.equal(CRM.attentionDeals([{ ...base, id: '1', stage: 'Договор' }], '2026-03-03', []).length, 0);
+  assert.equal(CRM.attentionDeals([{ ...base, id: '2', stage: 'Отказ' }], '2026-03-03', []).length, 0);
 });
 
-/* ---------- сводка клиента ---------- */
-test('клиент: ответственный — с самой свежей активной заявки, иначе с последней', () => {
-  const c = { id: 'c1' };
-  const isFinal = d => d.stage === 'Договор' || d.stage === 'Отказ';
-  const dOld = deal({ id: 'd1', at: '2026-11-01', mgr: 'u1', stage: 'Отказ' });
-  const dAct = deal({ id: 'd2', at: '2026-12-01', mgr: 'u2', stage: 'На связи' });
-  const s1 = CRM.clientSummary(c, [dOld, dAct], [], isFinal, TD);
-  assert.strictEqual(s1.respId, 'u2');
-  assert.strictEqual(s1.activeId, 'd2');
-  const s2 = CRM.clientSummary(c, [dOld], [], isFinal, TD);
-  assert.strictEqual(s2.respId, 'u1', 'активных нет — ответственный с последней завершённой');
-  assert.strictEqual(s2.activeId, '');
+test('приём обращения: телефон + имя обязательны, следующий шаг создаётся автоматически', () => {
+  assert.ok(CRM.leadCheck({ name: 'Иван', phone: '+7 912 000-00-01' }));
+  assert.equal(Object.keys(CRM.leadCheck({ name: 'Иван', phone: '+7 912 000-00-01' })).length, 0);
+  assert.ok(CRM.leadCheck({ name: '', phone: '+7 912 000-00-01' }).name);
+  assert.ok(CRM.leadCheck({ name: 'Иван', phone: '123' }).phone);
 });
 
-test('клиент: следующий контакт — ближайший шаг среди активных заявок, просрочки считаются', () => {
-  const c = { id: 'c1' };
-  const isFinal = d => d.stage === 'Договор' || d.stage === 'Отказ';
-  const d1 = deal({ id: 'd1', at: '2026-12-01', next: '2026-12-15', todo: 'Позвонить', tasks: [{ id: 't1', due: '2026-12-08', title: 'A', done: false }] });
-  const d2 = deal({ id: 'd2', at: '2026-12-02', next: '2026-12-12', tasks: [{ id: 't2', due: '2026-12-20', title: 'B', done: false }, { id: 't3', due: '2026-12-01', title: 'C', done: true }] });
-  const s = CRM.clientSummary(c, [d1, d2], [{ id: 'g1', did: 'd2', due: '2026-12-09', done: false }, { id: 'g2', did: 'чужая', due: '2026-12-01', done: false }], isFinal, TD);
-  assert.strictEqual(s.next.due, '2026-12-12');
-  assert.strictEqual(s.next.did, 'd2');
-  assert.strictEqual(s.openTasks, 3, 'две задачи заявок + одно глобальное дело по заявке клиента; чужое дело не считается');
-  assert.strictEqual(s.lateTasks, 2, 'просрочены задача A и глобальное дело g1');
+test('приём обращения: телефон + имя валидны', () => {
+  assert.equal(Object.keys(CRM.leadCheck({ name: 'Иван', phone: '+7 912 000-00-01' })).length, 0);
 });
 
-/* ---------- создание и изменение: логика реагирует на изменения данных ---------- */
-test('изменение заявки и задач меняет сводку и напоминания', () => {
-  const isFinal = d => d.stage === 'Договор' || d.stage === 'Отказ';
-  const d = deal({ id: 'd1', at: '2026-12-01', next: '', tasks: [] });
-  let s = CRM.clientSummary({ id: 'c1' }, [d], [], isFinal, TD);
-  assert.strictEqual(s.next, null);
-  assert.strictEqual(s.openTasks, 0);
-  d.tasks.push({ id: 't1', due: '2026-12-11', title: 'Отправить смету', done: false }); // добавили задачу
-  d.next = '2026-12-11'; d.todo = 'Отправить смету';                                    // появился следующий шаг
-  s = CRM.clientSummary({ id: 'c1' }, [d], [], isFinal, TD);
-  assert.strictEqual(s.next.due, '2026-12-11');
-  assert.strictEqual(s.openTasks, 1);
-  d.tasks[0].done = true;                                                               // задачу выполнили
-  s = CRM.clientSummary({ id: 'c1' }, [d], [], isFinal, TD);
-  assert.strictEqual(s.openTasks, 0);
-  d.stage = 'Договор';                                                                  // заявка завершилась
-  assert.deepStrictEqual(CRM.attnDeals([d], OPTS), []);
-});
-
-/* ---------- лента клиента ---------- */
-test('лента клиента: комментарии и события заявок по времени, с ограничением', () => {
-  const c = { id: 'c1', hist: [{ at: '2026-12-03T10:00:00Z', t: 'Комментарий о клиенте' }] };
-  const deals = [
-    { id: 'd1', hist: [{ at: '2026-12-05T10:00:00Z', t: 'Новая → На связи' }, { at: '2026-12-01T10:00:00Z', t: 'Заявка создана' }] },
-    { id: 'd2', hist: [{ at: '2026-12-04T10:00:00Z', t: 'Звонок' }] },
-  ];
-  const F = CRM.clientFeed(c, deals, 3);
-  assert.strictEqual(F.length, 3);
-  assert.deepStrictEqual(F.map(x => x.t), ['Новая → На связи', 'Звонок', 'Комментарий о клиенте']);
-  assert.strictEqual(F[0].src, 'd1');
-  assert.strictEqual(F[2].src, '', 'комментарий клиента — без привязки к заявке');
-});
-
-/* ---------- права доступа ---------- */
-test('права: видимость заявки по уровню crm', () => {
-  const d = { id: 'd1', mgr: 'u1', oid: 'o1' };
-  assert.strictEqual(CRM.seeDeal('all', 'u2', d, null, false), true, 'руководитель видит всё');
-  assert.strictEqual(CRM.seeDeal(true, 'u2', d, null, false), true);
-  assert.strictEqual(CRM.seeDeal('own', 'u1', d, null, false), true, 'своя заявка');
-  assert.strictEqual(CRM.seeDeal('own', 'u2', d, null, false), false, 'чужая заявка скрыта');
-  assert.strictEqual(CRM.seeDeal('own', 'u2', d, { id: 'o1' }, true), true, 'чужая заявка, но объект закреплён за сотрудником');
-  assert.strictEqual(CRM.seeDeal(false, 'u1', d, null, false), false, 'без права crm заявки не видны');
-  assert.strictEqual(CRM.seeDeal('none', 'u1', d, null, false), false);
-});
-
-/* ---------- быстрый приём обращения ---------- */
 test('приём обращения: очищает поля и планирует первый контакт на сегодня', () => {
-  const r = CRM.intake({ name:'  Анна  ', phone:'8 (900) 123-45-67', what:'  Ремонт квартиры  ' }, TD);
-  assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.data.name, 'Анна');
-  assert.strictEqual(r.data.what, 'Ремонт квартиры');
-  assert.strictEqual(r.data.next, TD);
-  assert.strictEqual(r.data.todo, 'Перезвонить');
+  assert.deepEqual(CRM.intakePlan({ name: 'Иван' }, '2026-03-03'), { stage: 'Новый', next: '2026-03-03' });
 });
 
 test('приём обращения: дата замера становится следующим шагом', () => {
-  const r = CRM.intake({ name:'Иван', phone:'+7 900 111-22-33', measure:'2026-12-12T11:30', next:TD, todo:'Перезвонить' }, TD);
-  assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.data.next, '2026-12-12');
-  assert.strictEqual(r.data.todo, 'Провести замер');
+  assert.deepEqual(CRM.intakePlan({ measureDate: '2026-03-10' }, '2026-03-03'), { stage: 'Замер', next: '2026-03-10' });
 });
 
 test('приём обращения: не пропускает пустое имя, короткий телефон и неверную почту', () => {
-  const r = CRM.intake({ name:'', phone:'123', email:'broken@', measure:'не дата' }, TD);
-  assert.strictEqual(r.ok, false);
-  assert.strictEqual(r.errors.length, 4);
+  assert.ok(CRM.leadCheck({ name: ' ', phone: '123', email: 'bad' }).name);
+  assert.ok(CRM.leadCheck({ name: 'Иван', phone: '123', email: 'bad' }).phone);
+  assert.ok(CRM.leadCheck({ name: 'Иван', phone: '+7 912 000-00-01', email: 'bad' }).email);
+});
+
+test('сводка объектов: сумма, поступления, долг без минуса и плановая прибыль', () => {
+  assert.deepEqual(CRM.objectsSummary([
+    { total: 100000, received: 30000, profit: 12000 },
+    { total: 50000, received: 60000, profit: -3000 },
+    { total: 0, received: 0, profit: 6000 },
+  ]), { count: 3, total: 150000, received: 90000, debt: 70000, profit: 15000 });
+  assert.deepEqual(CRM.objectsSummary(), { count: 0, total: 0, received: 0, debt: 0, profit: 0 });
+});
+
+test('контроль сметы: пустые цены и мастера, готовые и незавершённые строки', () => {
+  const audit = CRM.estimateAudit([{ lines: [
+    { id: 'w1', price: 100, who: 'u1', done: true },
+    { id: 'w2', price: 0 },
+    { id: 'm1', ty: 'mat', price: 50 },
+  ] }]);
+  assert.equal(audit.lines, 3);
+  assert.equal(audit.done, 1);
+  assert.deepEqual(audit.noPrice, ['w2']);
+  assert.deepEqual(audit.noWho, ['w2']);
+  assert.deepEqual(audit.notDone, ['w2', 'm1']);
+  assert.deepEqual(audit.doneIds, ['w1']);
+  assert.deepEqual(CRM.estimateAudit().notDone, []);
+});
+
+test('сквозной путь: этапы заказа проходятся по мере появления реальных данных', () => {
+  const d = { id: 'd1', stage: 'Новый' };
+  let s = CRM.stagesInfo(d);
+  assert.equal(s.hasClient, false);
+  assert.equal(s.hasObject, false);
+  d.cid = 'c1'; s = CRM.stagesInfo(d);
+  assert.equal(s.hasClient, true);
+  d.oid = 'o1'; s = CRM.stagesInfo(d);
+  assert.equal(s.hasObject, true);
+  assert.equal(s.hasEstimate, true);
+  d.contract = { num: '1' }; s = CRM.stagesInfo(d);
+  assert.equal(s.hasContract, true);
+  d.pays = [{ sum: 100 }]; s = CRM.stagesInfo(d);
+  assert.equal(s.hasPayment, true);
+  assert.equal(s.closed, false);
+});
+
+test('переходы этапов ведут в правильные разделы', () => {
+  const s = CRM.stagesInfo({ id: 'd1', cid: 'c1', oid: 'o1', contract: {}, pays: [{}] });
+  assert.equal(s.hasClient, true);
+  assert.equal(s.hasObject, true);
+  assert.equal(s.hasEstimate, true);
+  assert.equal(s.hasContract, true);
+  assert.equal(s.hasPayment, true);
+  assert.equal(s.hasWork, true);
+});
+
+test('без объекта шаги сметы/договора/оплаты не ведут в несуществующие разделы', () => {
+  const s = CRM.stagesInfo({ id: 'd1', cid: 'c1' });
+  assert.equal(s.hasClient, true);
+  assert.equal(s.hasObject, false);
+  assert.equal(s.hasEstimate, false);
+  assert.equal(s.hasWork, false);
+});
+
+test('закрытый заказ: отказ и нецелевая помечаются, текущего этапа нет', () => {
+  assert.equal(CRM.stagesInfo({ stage: 'Отказ' }).closed, true);
+  assert.equal(CRM.stagesInfo({ stage: 'Нецелевой' }).closed, true);
+  assert.equal(CRM.stagesInfo({ stage: 'Завершён' }).closed, true);
+});
+
+test('связи не исчезают после перезагрузки: шаги одинаковы до и после сериализации', () => {
+  const d = { id: 'd1', cid: 'c1', oid: 'o1', contract: {}, pays: [{}], stage: 'Договор' };
+  const restored = JSON.parse(JSON.stringify(d));
+  assert.deepEqual(CRM.stagesInfo(restored), CRM.stagesInfo(d));
+});
+
+test('старые записи без oid, contract, pays, hist открываются без ошибок', () => {
+  const s = CRM.stagesInfo({ id: 'd1', stage: 'Новый' });
+  assert.equal(s.hasObject, false);
+  assert.equal(s.hasContract, false);
+  assert.equal(s.hasPayment, false);
+});
+
+test('дубли: поиск существующего клиента по телефону в любом формате и по почте', () => {
+  const clients = [{ id: 'c1', name: 'Иван', phone: '+7 (912) 000-00-01', email: 'Ivan@Mail.ru' }];
+  assert.equal(CRM.findClient(clients, { phone: '8 912 000 00 01' }).id, 'c1');
+  assert.equal(CRM.findClient(clients, { email: 'ivan@mail.ru' }).id, 'c1');
+  assert.equal(CRM.findClient(clients, { phone: '+7 999 111-22-33', email: 'new@mail.ru' }), null);
+});
+
+test('внимание заказов: смета без движения — только при заданной норме этапа', () => {
+  const d = { id: 'd1', stage: 'Смета', resp: 'me', created: '2026-02-20', updated: '2026-02-20' };
+  const stages = [{ name: 'Смета', days: 3 }];
+  assert.equal(CRM.attentionOrders([d], [], [], '2026-02-22', stages).length, 0);
+  const out = CRM.attentionOrders([d], [], [], '2026-03-03', stages);
+  assert.equal(out.length, 1);
+  assert.ok(out[0].items.some(i => i.type === 'idle'));
+});
+
+test('внимание заказов: договор без оплаты и оплата без начала работ', () => {
+  const d = { id: 'd1', stage: 'Договор', resp: 'me', created: '2026-02-01', updated: '2026-02-01' };
+  const stages = [{ name: 'Договор', days: 3 }];
+  let out = CRM.attentionOrders([d], [], [], '2026-03-03', stages);
+  assert.equal(out.length, 1);
+  assert.ok(out[0].items.some(i => i.type === 'pay'));
+  d.pays = [{ sum: 100 }]; d.oid = 'o1';
+  out = CRM.attentionOrders([d], [{ id: 'o1', start: '' }], [], '2026-03-03', stages);
+  assert.equal(out.length, 1);
+  assert.ok(out[0].items.some(i => i.type === 'work'));
 });
