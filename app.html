@@ -1,87 +1,72 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#151b26">
-<meta name="description" content="Домилия — управление компанией: заявки, сметы, работы, склад, финансы и команда в одной системе.">
-<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.domilia.ru https://api.telegram.org https://*.domilia.ru wss://*.domilia.ru; frame-src https://www.avito.ru; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta http-equiv="X-Content-Type-Options" content="nosniff">
-<meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<title>Домилия — Управление компанией</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111614">
+<title>Домилия Про</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2211%22%20fill%3D%22%232B2F32%22%2F%3E%3Cg%20transform%3D%22translate(1%201)%20scale(0.135)%20translate(-40%20-36)%22%3E%3Cpath%20d%3D%22M208%2C431%20L351%2C328%20L351%2C286%20L438%2C252%20L438%2C363%20L351%2C431%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%220.55%22%2F%3E%3Cpath%20d%3D%22M351%2C179%20L438%2C129%20L438%2C252%20L351%2C286%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%220.72%22%2F%3E%3Cpath%20d%3D%22M290%2C36%20L438%2C129%20L351%2C179%20L290%2C143%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%220.88%22%2F%3E%3Cpath%20d%3D%22M208%2C94%20L290%2C36%20L290%2C143%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%221%22%2F%3E%3Cpath%20d%3D%22M55%2C432%20L351%2C286%20L351%2C328%20L208%2C431%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%221%22%2F%3E%3Cpath%20d%3D%22M202%2C94%20L112%2C159%20L112%2C390%20L150%2C370%20L150%2C182%20L202%2C145%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%221%22%2F%3E%3Cpath%20d%3D%22M202%2C145%20L166%2C170%20L166%2C363%20L202%2C343%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%220.6%22%2F%3E%3Cpath%20d%3D%22M95%2C221%20L40%2C257%20L40%2C427%20L95%2C398%20Z%22%20fill%3D%22%23fff%22%20fill-opacity%3D%221%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%2231%22%20y%3D%2231%22%20width%3D%2233%22%20height%3D%2233%22%20rx%3D%229%22%20fill%3D%22%23fff%22%2F%3E%3Ctext%20x%3D%2247.5%22%20y%3D%2257%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%2CHelvetica%2Csans-serif%22%20font-weight%3D%22700%22%20font-size%3D%2227%22%20fill%3D%22%232B2F32%22%3E%D0%9F%3C%2Ftext%3E%3C%2Fsvg%3E">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Домилия">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Домилия">
+<meta property="og:title" content="Домилия Про — приложение команды">
+<meta property="og:description" content="Объекты, отчёты прорабов с фото и видео, сметы, заказчики и задачи — вход для сотрудников Домилии.">
+<meta property="og:image" content="https://app.domilia.ru/og-app.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://app.domilia.ru/app.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Объекты, отчёты прорабов с фото и видео, сметы, заказчики и задачи — вход для сотрудников Домилии.">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Домилия">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=p4m8n6r2">
 <link rel="stylesheet" href="polish.css?v=p4m8n6r2">
 </head>
 <body>
-
-<!-- PIN SCREEN -->
-<div class="pwrap" id="pinS">
-  <div class="pbox">
-    <img src="logo.jpg" alt="Домилия" class="pimg">
-    <h1>Домилия</h1>
-    <p>Введите PIN-код для входа</p>
-    <div class="pdots" id="pdots">
-      <div class="pd"></div><div class="pd"></div><div class="pd"></div><div class="pd"></div>
-    </div>
-    <div class="pmsg" id="pmsg"></div>
-    <div class="ppad">
-      <button class="pk" onclick="pinKey('1')">1</button>
-      <button class="pk" onclick="pinKey('2')">2</button>
-      <button class="pk" onclick="pinKey('3')">3</button>
-      <button class="pk" onclick="pinKey('4')">4</button>
-      <button class="pk" onclick="pinKey('5')">5</button>
-      <button class="pk" onclick="pinKey('6')">6</button>
-      <button class="pk" onclick="pinKey('7')">7</button>
-      <button class="pk" onclick="pinKey('8')">8</button>
-      <button class="pk" onclick="pinKey('9')">9</button>
-      <button class="pk" onclick="pinClear()" style="font-size:12px;color:var(--t3)">C</button>
-      <button class="pk" onclick="pinKey('0')">0</button>
-      <button class="pk" onclick="pinDel()" style="font-size:16px;color:var(--t3)">⌫</button>
-    </div>
-    <div class="pfoot">
-      <a href="index.html">← На главную</a>
-      <a href="legal.html" target="_blank" rel="noopener">Правовая информация</a>
-    </div>
-  </div>
+<div class="app">
+  <nav class="side" id="side">
+    <div class="lg"><i class="mk"><svg xmlns="http://www.w3.org/2000/svg" viewBox="30 26 418 415"><defs><linearGradient id="gG" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#1FE6AA"/><stop offset=".45" stop-color="#00B47E"/><stop offset="1" stop-color="#006C4C"/></linearGradient><linearGradient id="gBand" x1="55" y1="432" x2="351" y2="300" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00B47E"/><stop offset=".55" stop-color="#14D69C"/><stop offset="1" stop-color="#2A4A42"/></linearGradient><linearGradient id="gRoof" x1="290" y1="36" x2="400" y2="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4A4F53"/><stop offset=".7" stop-color="#7C8488"/><stop offset="1" stop-color="#5C6367"/></linearGradient><linearGradient id="gSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A6064"/><stop offset="1" stop-color="#2B2F32"/></linearGradient><linearGradient id="gLow" x1="230" y1="300" x2="420" y2="430" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3A4044"/><stop offset="1" stop-color="#0E1011"/></linearGradient><linearGradient id="gLeg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C5357"/><stop offset="1" stop-color="#16191B"/></linearGradient></defs><path fill="url(#gLow)" d="M208,431 L351,328 L351,286 L438,252 L438,363 L351,431 Z"/><path fill="url(#gSide)" d="M351,179 L438,129 L438,252 L351,286 Z"/><path fill="url(#gRoof)" d="M290,36 L438,129 L351,179 L290,143 Z"/><path fill="url(#gG)" d="M208,94 L290,36 L290,143 Z"/><path fill="url(#gBand)" d="M55,432 L351,286 L351,328 L208,431 Z"/><path fill="url(#gG)" d="M202,94 L112,159 L112,390 L150,370 L150,182 L202,145 Z"/><path fill="url(#gLeg)" d="M202,145 L166,170 L166,363 L202,343 Z"/><path fill="#0C3A2B" d="M150,214 L154,212 L154,368 L150,370 Z"/><path fill="url(#gG)" d="M95,221 L40,257 L40,427 L95,398 Z"/><path fill="#0C3A2B" d="M95,221 L99,226 L99,396 L95,398 Z"/></svg>
+</i><span>ДОМИЛИЯ<small>ПРО</small></span></div>
+    <div id="nav" class="nav"></div>
+    <div class="sp"></div>
+    <div id="navf" class="navf"></div>
+    <small class="sv" id="saved">Данные в этом браузере</small>
+  </nav>
+  <main class="main">
+    <div class="bar"><button class="mnu" id="mnu" aria-label="Меню"></button><h1 id="ttl">Главная</h1><div class="bar-r" id="barR"></div></div>
+    <div class="wrap" id="view"></div>
+  </main>
+  <div class="scrim" id="scrim"></div>
 </div>
 
-<!-- APP -->
-<div id="app" class="off">
-  <header class="hdr">
-    <div class="wrap">
-      <a href="index.html" class="brand">
-        <img src="logo.jpg" alt="">
-        <div><b>Домилия</b><small>Управление компанией</small></div>
-      </a>
-      <nav class="nav" id="mnav"></nav>
-      <div class="hact">
-        <button class="hbtn off" id="notifB" onclick="openNotif()" title="Уведомления">🔔<span class="bdg off" id="notifN"></span></button>
-        <button class="hbtn off" id="chatB" onclick="openChat()" title="Чат">💬<span class="bdg off" id="chatN"></span></button>
-        <button class="hbtn" onclick="openSync()" title="Синхронизация" id="syncB">☁️</button>
-        <div class="uchip" id="uchip" onclick="openProfile()"></div>
-      </div>
-    </div>
-  </header>
-  <main class="main"><div class="wrap" id="v"></div></main>
-  <nav class="bnav" id="bnav"></nav>
-</div>
-
-<div class="drawer" id="drawer"></div>
-<div class="mdl" id="mdl" onclick="if(event.target===this)closeModal()"></div>
-<div class="toast" id="toast"></div>
-
+<template id="tplAnim"><svg class="bld" viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><style>
+.bld{--ln:currentColor;--ac:#00B47E}.bld .gr line{stroke:var(--ln);stroke-opacity:.07}.bld .fs{fill:var(--ln);fill-opacity:.04;stroke:var(--ln);stroke-opacity:.55;stroke-width:1.2}.bld .wn{fill:var(--ln);fill-opacity:.12}
+@keyframes fl0{0%,6.0%{opacity:0;transform:translateY(-14px)}10.0%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl0{animation:fl0 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes fl1{0%,14.5%{opacity:0;transform:translateY(-14px)}18.5%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl1{animation:fl1 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes fl2{0%,23.0%{opacity:0;transform:translateY(-14px)}27.0%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl2{animation:fl2 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes fl3{0%,31.5%{opacity:0;transform:translateY(-14px)}35.5%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl3{animation:fl3 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes fl4{0%,40.0%{opacity:0;transform:translateY(-14px)}44.0%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl4{animation:fl4 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes fl5{0%,48.5%{opacity:0;transform:translateY(-14px)}52.5%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl5{animation:fl5 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes fl6{0%,57.0%{opacity:0;transform:translateY(-14px)}61.0%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl6{animation:fl6 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes fl7{0%,65.5%{opacity:0;transform:translateY(-14px)}69.5%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}.fl7{animation:fl7 12s cubic-bezier(.2,.8,.2,1) infinite}@keyframes wn{0%,30%{fill:var(--ln);fill-opacity:.12}36%,88%{fill:var(--ac);fill-opacity:.85}96%,100%{fill-opacity:.12}}.w0{animation:wn 12s infinite;animation-delay:0.9s}.w1{animation:wn 12s infinite;animation-delay:2.0s}.w2{animation:wn 12s infinite;animation-delay:3.1s}.w3{animation:wn 12s infinite;animation-delay:4.2s}.w4{animation:wn 12s infinite;animation-delay:5.3s}.w5{animation:wn 12s infinite;animation-delay:6.4s}.w6{animation:wn 12s infinite;animation-delay:7.5s}
+.bld .cr{stroke:var(--ln);stroke-opacity:.8;stroke-width:1.4;fill:none}.bld .cr2{stroke:var(--ln);stroke-opacity:.35;stroke-width:1}.bld .ac{stroke:var(--ac);stroke-width:2}.bld .acf{fill:var(--ac)}
+.bld .dim{stroke:var(--ac);stroke-width:1;stroke-dasharray:4 4;fill:none;animation:dm 3s linear infinite}@keyframes dm{to{stroke-dashoffset:-32}}
+.bld .base{stroke:var(--ln);stroke-opacity:.7;stroke-width:2}.bld text{fill:var(--ln);fill-opacity:.55;font:600 10px Inter,Arial,sans-serif;letter-spacing:.08em}
+@media (prefers-reduced-motion:reduce){.bld *{animation:none!important}}
+</style>
+<g class="gr"><line x1="0" y1="0" x2="0" y2="400"/><line x1="24" y1="0" x2="24" y2="400"/><line x1="48" y1="0" x2="48" y2="400"/><line x1="72" y1="0" x2="72" y2="400"/><line x1="96" y1="0" x2="96" y2="400"/><line x1="120" y1="0" x2="120" y2="400"/><line x1="144" y1="0" x2="144" y2="400"/><line x1="168" y1="0" x2="168" y2="400"/><line x1="192" y1="0" x2="192" y2="400"/><line x1="216" y1="0" x2="216" y2="400"/><line x1="240" y1="0" x2="240" y2="400"/><line x1="264" y1="0" x2="264" y2="400"/><line x1="288" y1="0" x2="288" y2="400"/><line x1="312" y1="0" x2="312" y2="400"/><line x1="336" y1="0" x2="336" y2="400"/><line x1="360" y1="0" x2="360" y2="400"/><line x1="384" y1="0" x2="384" y2="400"/><line x1="408" y1="0" x2="408" y2="400"/><line x1="432" y1="0" x2="432" y2="400"/><line x1="456" y1="0" x2="456" y2="400"/><line x1="480" y1="0" x2="480" y2="400"/><line x1="0" y1="0" x2="480" y2="0"/><line x1="0" y1="24" x2="480" y2="24"/><line x1="0" y1="48" x2="480" y2="48"/><line x1="0" y1="72" x2="480" y2="72"/><line x1="0" y1="96" x2="480" y2="96"/><line x1="0" y1="120" x2="480" y2="120"/><line x1="0" y1="144" x2="480" y2="144"/><line x1="0" y1="168" x2="480" y2="168"/><line x1="0" y1="192" x2="480" y2="192"/><line x1="0" y1="216" x2="480" y2="216"/><line x1="0" y1="240" x2="480" y2="240"/><line x1="0" y1="264" x2="480" y2="264"/><line x1="0" y1="288" x2="480" y2="288"/><line x1="0" y1="312" x2="480" y2="312"/><line x1="0" y1="336" x2="480" y2="336"/><line x1="0" y1="360" x2="480" y2="360"/><line x1="0" y1="384" x2="480" y2="384"/></g>
+<line class="base" x1="40" y1="372" x2="460" y2="372"/>
+<g class="fl0"><rect class="fs" x="110" y="342" width="190" height="30"/><rect class="wn w0" x="124" y="351" width="20" height="13"/><rect class="wn w1" x="159" y="351" width="20" height="13"/><rect class="wn w2" x="194" y="351" width="20" height="13"/><rect class="wn w3" x="229" y="351" width="20" height="13"/><rect class="wn w4" x="264" y="351" width="20" height="13"/></g><g class="fl1"><rect class="fs" x="110" y="312" width="190" height="30"/><rect class="wn w5" x="124" y="321" width="20" height="13"/><rect class="wn w6" x="159" y="321" width="20" height="13"/><rect class="wn w0" x="194" y="321" width="20" height="13"/><rect class="wn w1" x="229" y="321" width="20" height="13"/><rect class="wn w2" x="264" y="321" width="20" height="13"/></g><g class="fl2"><rect class="fs" x="110" y="282" width="190" height="30"/><rect class="wn w3" x="124" y="291" width="20" height="13"/><rect class="wn w4" x="159" y="291" width="20" height="13"/><rect class="wn w5" x="194" y="291" width="20" height="13"/><rect class="wn w6" x="229" y="291" width="20" height="13"/><rect class="wn w0" x="264" y="291" width="20" height="13"/></g><g class="fl3"><rect class="fs" x="110" y="252" width="190" height="30"/><rect class="wn w1" x="124" y="261" width="20" height="13"/><rect class="wn w2" x="159" y="261" width="20" height="13"/><rect class="wn w3" x="194" y="261" width="20" height="13"/><rect class="wn w4" x="229" y="261" width="20" height="13"/><rect class="wn w5" x="264" y="261" width="20" height="13"/></g><g class="fl4"><rect class="fs" x="110" y="222" width="190" height="30"/><rect class="wn w6" x="124" y="231" width="20" height="13"/><rect class="wn w0" x="159" y="231" width="20" height="13"/><rect class="wn w1" x="194" y="231" width="20" height="13"/><rect class="wn w2" x="229" y="231" width="20" height="13"/><rect class="wn w3" x="264" y="231" width="20" height="13"/></g><g class="fl5"><rect class="fs" x="110" y="192" width="190" height="30"/><rect class="wn w4" x="124" y="201" width="20" height="13"/><rect class="wn w5" x="159" y="201" width="20" height="13"/><rect class="wn w6" x="194" y="201" width="20" height="13"/><rect class="wn w0" x="229" y="201" width="20" height="13"/><rect class="wn w1" x="264" y="201" width="20" height="13"/></g><g class="fl6"><rect class="fs" x="110" y="162" width="190" height="30"/><rect class="wn w2" x="124" y="171" width="20" height="13"/><rect class="wn w3" x="159" y="171" width="20" height="13"/><rect class="wn w4" x="194" y="171" width="20" height="13"/><rect class="wn w5" x="229" y="171" width="20" height="13"/><rect class="wn w6" x="264" y="171" width="20" height="13"/></g><g class="fl7"><rect class="fs" x="110" y="132" width="190" height="30"/><rect class="wn w0" x="124" y="141" width="20" height="13"/><rect class="wn w1" x="159" y="141" width="20" height="13"/><rect class="wn w2" x="194" y="141" width="20" height="13"/><rect class="wn w3" x="229" y="141" width="20" height="13"/><rect class="wn w4" x="264" y="141" width="20" height="13"/></g>
+<path class="dim" d="M88 372 V132"/><line class="ac" x1="82" y1="372" x2="94" y2="372"/><line class="ac" x1="82" y1="132" x2="94" y2="132"/>
+<text x="80" y="122">+24,000</text>
+<g><path class="cr" d="M372 372 V58 M384 372 V58"/><path class="cr2" d="M372 372 L384 358 M384 372 L372 358"/><path class="cr2" d="M372 358 L384 344 M384 358 L372 344"/><path class="cr2" d="M372 344 L384 330 M384 344 L372 330"/><path class="cr2" d="M372 330 L384 316 M384 330 L372 316"/><path class="cr2" d="M372 316 L384 302 M384 302 L372 302"/><path class="cr2" d="M372 302 L384 288 M384 288 L372 288"/><path class="cr2" d="M372 288 L384 274 M384 274 L372 274"/><path class="cr2" d="M372 274 L384 260 M384 260 L372 260"/><path class="cr2" d="M372 260 L384 246 M384 246 L372 246"/><path class="cr2" d="M372 246 L384 232 M384 232 L372 232"/><path class="cr2" d="M372 232 L384 218 M384 218 L372 218"/><path class="cr2" d="M372 218 L384 204 M384 204 L372 204"/><path class="cr2" d="M372 204 L384 190 M384 190 L372 190"/><path class="cr2" d="M372 190 L384 176 M384 176 L372 176"/><path class="cr2" d="M372 176 L384 162 M384 162 L372 162"/><path class="cr2" d="M372 162 L384 148 M384 148 L372 148"/><path class="cr2" d="M372 148 L384 134 M384 134 L372 134"/><path class="cr2" d="M372 134 L384 120 M384 120 L372 120"/><path class="cr2" d="M372 120 L384 106 M384 106 L372 106"/><path class="cr2" d="M372 106 L384 92 M384 92 L372 92"/><path class="cr2" d="M372 92 L384 78 M384 78 L372 78"/><path class="cr2" d="M372 78 L384 64 M384 64 L372 64"/>
+<path class="cr" d="M200 58 H462 M200 70 H462 M372 58 L378 30 L384 58"/><path class="cr2" d="M378 30 L210 58 M378 30 L455 58"/><path class="cr2" d="M204 58 L216 70 M216 58 L204 70"/><path class="cr2" d="M216 58 L228 70 M228 58 L216 70"/><path class="cr2" d="M228 58 L240 70 M240 58 L228 70"/><path class="cr2" d="M240 58 L252 70 M252 58 L240 70"/><path class="cr2" d="M252 58 L264 70 M264 58 L252 70"/><path class="cr2" d="M264 58 L276 70 M276 58 L264 70"/><path class="cr2" d="M276 58 L288 70 M288 58 L276 70"/><path class="cr2" d="M288 58 L300 70 M300 58 L288 70"/><path class="cr2" d="M300 58 L312 70 M312 58 L300 70"/><path class="cr2" d="M312 58 L324 70 M324 58 L312 70"/><path class="cr2" d="M324 58 L336 70 M336 58 L324 70"/><path class="cr2" d="M336 58 L348 70 M348 58 L336 70"/><path class="cr2" d="M348 58 L360 70 M360 58 L348 70"/><path class="cr2" d="M360 58 L372 70 M372 58 L360 70"/><path class="cr2" d="M384 58 L396 70 M396 58 L384 70"/><path class="cr2" d="M396 58 L408 70 M408 58 L396 70"/><path class="cr2" d="M408 58 L420 70 M420 58 L408 70"/><path class="cr2" d="M420 58 L432 70 M432 58 L420 70"/><path class="cr2" d="M432 58 L444 70 M444 58 L432 70"/><path class="cr2" d="M444 58 L456 70 M456 58 L444 70"/>
+<rect x="430" y="70" width="28" height="18" class="cr" style="fill:currentColor;fill-opacity:.15"/>
+<g><animateTransform attributeName="transform" type="translate" values="0 0; -120 0; -120 0; 0 0; 0 0" keyTimes="0;.35;.55;.9;1" dur="6.0s" repeatCount="indefinite"/>
+<rect x="318" y="70" width="18" height="6" class="acf"/><line class="ac" x1="327" y1="76" x2="327" y2="150"><animate attributeName="y2" values="110;110;230;230;110" keyTimes="0;.35;.5;.6;1" dur="6.0s" repeatCount="indefinite"/></line>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 120;0 120;0 0" keyTimes="0;.35;.5;.6;1" dur="6.0s" repeatCount="indefinite"/><rect x="311" y="110" width="32" height="14" class="cr" style="fill:#00B47E;fill-opacity:.25;stroke:#00B47E"/></g></g></g>
+<text x="40" y="392">ОБЪЕКТ №3 · КАРКАС · ЭТАП 3 ИЗ 5</text>
+</svg></template>
 <script src="crm.js?v=p4m8n6r2"></script>
 <script src="app.js?v=p4m8n6r2"></script>
-<script>
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
-</script>
 </body>
 </html>
