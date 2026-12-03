@@ -163,6 +163,7 @@ textarea{resize:vertical}
 
 /* Desktop: keep navigation in the viewport while the CRM page scrolls. */
 @media (min-width:861px){
+  html,body{overflow-x:clip}
   .side{position:fixed;inset:0 auto 0 0;width:248px;height:100vh;height:100dvh;max-height:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .main{grid-column:2}
   html.navmini .side{width:68px}
