@@ -234,3 +234,43 @@ test('контроль сметы: пустые цены и мастера, го
   assert.deepEqual(audit.notDone, ['w2', 'm1']);
   assert.deepEqual(audit.doneIds, ['w1']);
 });
+
+
+test('разделы сметы: старые строки группируются по справочнику без изменения данных', () => {
+  const rooms = [
+    { id:'r1', lines:[{ id:'l1', wid:'w1', done:true }] },
+    { id:'r2', lines:[{ id:'l2', wid:'w2', done:false }, { id:'l3', wid:'', done:false }] }
+  ];
+  const works = [{ id:'w1', sec:'Демонтаж' }, { id:'w2', sec:'Электрика' }];
+  const sections = CRM.estimateSections(rooms, [], works);
+  assert.deepEqual(sections.map(s => [s.id, s.name, s.count, s.done]), [
+    ['cat:Демонтаж', 'Демонтаж', 1, 1],
+    ['cat:Электрика', 'Электрика', 1, 0],
+    ['other', 'Прочее', 1, 0]
+  ]);
+  assert.deepEqual(sections[0].items, [{ roomId:'r1', lineId:'l1' }]);
+  assert.equal(rooms[0].lines[0].secId, undefined);
+});
+
+test('разделы сметы: пустой пользовательский раздел сохраняется, строки из комнат объединяются', () => {
+  const defs = [{ id:'stage-demo', name:'Демонтаж квартиры' }, { id:'empty', name:'Сдача объекта' }];
+  const rooms = [
+    { id:'r1', lines:[{ id:'l1', secId:'stage-demo', secName:'Старое имя', done:true }] },
+    { id:'r2', lines:[{ id:'l2', secId:'stage-demo', secName:'Демонтаж квартиры', done:false }] }
+  ];
+  const sections = CRM.estimateSections(rooms, defs, []);
+  assert.equal(sections.length, 2);
+  assert.equal(sections[0].name, 'Демонтаж квартиры');
+  assert.equal(sections[0].custom, true);
+  assert.equal(sections[0].count, 2);
+  assert.equal(sections[0].done, 1);
+  assert.deepEqual(sections[0].items.map(x => x.roomId), ['r1', 'r2']);
+  assert.equal(sections[1].count, 0);
+});
+
+test('разделы сметы: строка из старой версии с secName восстанавливается как пользовательская', () => {
+  const sections = CRM.estimateSections([{ id:'r1', lines:[{ id:'l1', secName:'Малярные работы' }] }], [], []);
+  assert.deepEqual(sections.map(s => [s.id, s.name, s.custom]), [['custom:Малярные работы', 'Малярные работы', true]]);
+  assert.equal(CRM.estimateSectionName({ secId:'cat:Плитка' }, [], []), 'Плитка');
+  assert.equal(CRM.estimateSectionName({ secId:'unknown', secName:'Свой раздел' }, [], []), 'Свой раздел');
+});

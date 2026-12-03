@@ -245,3 +245,65 @@ textarea{resize:vertical}
   .smbar{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
   .smquick{left:5px;right:5px;padding:7px;gap:5px}.smquick b{font-size:16px}.smquick .btn{padding:0 9px;font-size:12.5px}
 }
+
+
+/* Смета Pro: рабочие разделы без изменения геометрии помещений. */
+.estbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.estmode{flex:none}.estbar>.btn{white-space:nowrap}
+.estsections{display:flex;gap:5px;align-items:stretch;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
+.estsections button{flex:0 0 auto;min-width:132px;max-width:230px;display:grid;gap:2px;text-align:left;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);padding:8px 10px;font:inherit;cursor:pointer}
+.estsections button>span{font-weight:650;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.estsections button>small{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.estsections button.on{color:var(--ink);border-bottom-color:var(--g);background:var(--gl)}
+.estsections .est-add-sec{min-width:0;color:var(--g2);font-weight:650;white-space:nowrap}
+.estsummary{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px 13px;margin:0 0 12px}
+.estsum-name{min-width:180px;display:grid;gap:2px}.estsum-name small,.estsum-stat small,.estsum-money small{color:var(--muted);font-size:10.5px}.estsum-name b{font-size:16px;overflow-wrap:anywhere}
+.estsum-stat,.estsum-money{display:grid;gap:2px}.estsum-stat b,.estsum-money b{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}.estsum-money{margin-left:auto}.estsum-money b{font-size:19px;color:var(--g2)}
+.estsummary>.empty{flex:1}.estsummary>.btn{flex:none;white-space:nowrap}
+.est-nav-sections .nvr{display:none}
+.est-line-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:4px;max-width:100%}
+.est-line-sec{height:26px;min-height:26px;width:auto;max-width:210px;min-width:120px;padding:0 24px 0 7px;border:1px solid var(--line);border-radius:5px;background:#fff;font-size:11px;color:var(--muted)}
+.est-room-tag{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.est-lsel{width:18px;height:18px;flex:none;accent-color:var(--g2);margin:2px 4px 0 0}
+.est-bulk-sec{max-width:210px}
+
+/* Справочник: назначение, результаты и выбранные позиции видны одновременно. */
+.estpicker>.card{max-width:1060px}
+.est-pick-target{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px;padding:11px;background:var(--gl);border-radius:7px}
+.est-pick-target .f{margin:0}.est-pick-target select{width:100%;max-width:none;min-width:0}.est-pick-new{grid-column:1/-1;width:100%}
+.est-pick-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}.est-pick-search input{width:100%;min-width:0}.est-pick-search .btn{white-space:nowrap}
+.est-pick-workspace{min-height:300px}.est-pick-list{max-height:44vh}.est-pick-tabs{max-height:44vh;overflow-y:auto;padding-right:3px}
+.est-pick-item.has{opacity:1;background:#FFF9E8;border-color:#E7D69A}.est-pick-item .cpn{min-width:0;flex:1}.est-pick-item .cpp{display:grid;gap:1px;text-align:right;white-space:nowrap}.est-pick-item .cpp small{font-size:10px;color:var(--muted)}
+.est-repeat{display:block;color:#8A6100!important;font-weight:600;margin-top:3px}
+.est-pick-selected{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}.est-pick-selected>small{display:block;color:var(--muted);margin-bottom:6px}
+.est-pick-tray{display:flex;gap:5px;flex-wrap:wrap;max-height:86px;overflow-y:auto}.est-picked{display:inline-flex;align-items:center;gap:5px;background:var(--gl);color:var(--g2);border-radius:5px;padding:4px 6px 4px 8px;font-size:11.5px;max-width:100%}
+.est-picked button{border:0;background:transparent;color:inherit;padding:0 2px;font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.est-pick-footer{margin-top:11px;gap:8px}.est-pick-dest{font-size:11.5px;color:var(--muted);max-width:270px;overflow-wrap:anywhere}.est-pick-footer .btn{white-space:nowrap}
+
+/* Менеджер разделов: переименование и перенос без потери строк. */
+.est-sec-create{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:12px 0 8px}.est-sec-create input{min-width:0;width:100%}.est-sec-create .btn{white-space:nowrap}
+.est-sec-templates{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.est-manage-list{display:grid;gap:0;border-top:1px solid var(--line)}
+.est-manage-row{display:grid;grid-template-columns:minmax(220px,1fr) minmax(120px,auto) auto;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.est-manage-name{display:grid;gap:4px;min-width:0}.est-manage-name small,.est-manage-meta small{color:var(--muted);font-size:10.5px}.est-manage-name input{width:100%;min-width:0}
+.est-manage-meta{display:grid;gap:2px;text-align:right}.est-manage-meta b{font-variant-numeric:tabular-nums;white-space:nowrap}.est-manage-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.est-manage-actions .btn{white-space:nowrap}
+
+@media (max-width:1000px){
+  .estsummary{gap:12px}.estsum-name{flex:1 1 210px}.estsum-money{margin-left:0}.estsummary>.btn{margin-left:auto}
+  .est-line-sec{max-width:180px}
+}
+@media (max-width:700px){
+  .estbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.estmode{grid-column:1/-1;width:100%}.estmode button{flex:1;min-height:40px}.estbar>.sp{display:none}.estbar>.btn{min-height:40px;white-space:normal}
+  .estsections{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}.estsections button{min-width:124px;min-height:52px}
+  .estsummary{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:11px}.estsum-name{grid-column:1/-1;min-width:0}.estsum-money{margin:0}.estsum-money b{font-size:17px}.estsummary>.btn{grid-column:1/-1;width:100%;min-height:40px;margin:0}.estsummary>.empty{grid-column:1/-1}
+  .est-line-meta{align-items:flex-start;flex-direction:column;gap:4px}.est-line-sec{width:100%;max-width:none;min-height:34px;height:34px;font-size:12px}.est-room-tag{max-width:100%}
+  .est-pick-target{grid-template-columns:1fr;padding:9px}.est-pick-search{grid-template-columns:1fr}.est-pick-search .btn{min-height:40px}
+  .estpicker>.card{padding:12px}.est-pick-workspace{min-height:0}.est-pick-tabs{max-height:none;overflow-x:auto;overflow-y:hidden}.est-pick-list{max-height:40vh}.est-pick-item{padding:9px}.est-pick-item .cpp{font-size:11px}.est-pick-tray{max-height:74px}.est-pick-dest{max-width:100%;flex:1 1 100%;order:5}.est-pick-footer>.sp{display:none}.est-pick-footer .btn{margin-left:auto;min-height:42px}
+  .est-manage-row{grid-template-columns:minmax(0,1fr) auto;gap:9px}.est-manage-meta{text-align:right}.est-manage-actions{grid-column:1/-1;justify-content:stretch}.est-manage-actions .btn{flex:1;min-height:38px;white-space:normal}
+  #smbulk{bottom:calc(136px + env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center;max-height:38vh;overflow-y:auto;padding:9px}#smbulk select{max-width:170px;min-height:34px}
+  .smquick.est-quick{grid-template-columns:minmax(0,1fr) auto auto auto}
+}
+@media (max-width:420px){
+  .estbar{grid-template-columns:1fr}.estbar>.btn{width:100%}.estsum-stat b{font-size:12.5px}.estsummary{gap:9px}
+  .smquick.est-quick{grid-template-columns:minmax(0,1fr) auto auto}.smquick.est-quick>div{display:none}
+  .est-sec-create{grid-template-columns:1fr}.est-sec-create .btn{min-height:40px}
+}

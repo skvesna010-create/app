@@ -241,6 +241,39 @@
     return out;
   }
 
+  /* Разделы сметы — дополнительная классификация строк. Помещения остаются источником объёмов. */
+  function estimateSectionName(line, sections, works){
+    line = line || {}; var defs = sections || [], ws = works || [], i;
+    if (line.secId) for (i = 0; i < defs.length; i++) if (defs[i] && defs[i].id === line.secId && String(defs[i].name || '').trim()) return String(defs[i].name).trim();
+    if (String(line.secName || '').trim()) return String(line.secName).trim();
+    if (String(line.secId || '').indexOf('cat:') === 0) return String(line.secId).slice(4) || 'Прочее';
+    if (line.secId === 'other') return 'Прочее';
+    for (i = 0; i < ws.length; i++) if (ws[i] && ws[i].id === line.wid) return String(ws[i].sec || '').trim() || 'Прочее';
+    return 'Прочее';
+  }
+
+  function estimateSections(rooms, sections, works){
+    var defs = (sections || []).filter(function(s){ return s && s.id && String(s.name || '').trim(); }), out = [], by = {};
+    function add(id, name, custom){
+      var key = String(id || 'other');
+      if (by[key]) return by[key];
+      var s = { id:key, name:String(name || 'Прочее').trim() || 'Прочее', custom:!!custom, count:0, done:0, items:[] };
+      by[key] = s; out.push(s); return s;
+    }
+    defs.forEach(function(d){ add(d.id, d.name, true); });
+    (rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){
+      if (!l) return;
+      var name = estimateSectionName(l, defs, works), id = l.secId || '', custom = null;
+      for (var i = 0; i < defs.length; i++) if (defs[i].id === id || (!id && defs[i].name === name)){ custom = defs[i]; break; }
+      if (custom) id = custom.id;
+      else if (!id) id = l.secName ? 'custom:' + name : name === 'Прочее' && !(works || []).some(function(w){ return w && w.id === l.wid && w.sec === name; }) ? 'other' : 'cat:' + name;
+      var s = add(id, name, id !== 'other' && String(id).indexOf('cat:') !== 0);
+      s.count++; if (l.done) s.done++;
+      s.items.push({ roomId:r.id || '', lineId:l.id || '' });
+    }); });
+    return out;
+  }
+
   function fieldsChanged(before, now){
     var n = Math.min(before.length, now.length), i;
     for (i = 0; i < n; i++) if (String(before[i][1]) !== String(now[i][1])) return true;
@@ -252,5 +285,6 @@
   return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
     dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
     findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
-    ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit, fieldsChanged:fieldsChanged };
+    ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
+    estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged };
 });
