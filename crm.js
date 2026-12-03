@@ -1,229 +1,189 @@
-/* Домилия Про — чистая логика CRM: телефоны, поиск, дубли, «требуют внимания», сводка клиента, права.
-   Без DOM и без состояния: используется app.js в браузере (глобальный CRM) и тестами в Node (module.exports). */
-(function(root, factory){ if (typeof module === 'object' && module.exports) module.exports = factory(); else root.CRM = factory(); })(typeof self !== 'undefined' ? self : this, function(){
+/* Чистая логика CRM. Этот файл можно проверять в Node без браузера. */
+(function (root) {
   'use strict';
 
-  /* ---------- телефон ---------- */
-  // только цифры, ведущая 8 → 7 (как принято в России)
-  function digits(p){ return String(p || '').replace(/\D/g, '').replace(/^8/, '7'); }
-  // канонический ключ для сравнения номеров: последние 10 цифр, если номер похож на полный
-  function phoneKey(p){ var d = digits(p); return d.length >= 10 ? d.slice(-10) : ''; }
-
-  /* ---------- поиск клиентов ---------- */
-  function normTxt(s){ return String(s || '').toLowerCase().replace(/ё/g, 'е'); }
-  // всё, по чему ищем текстом: имя, почта, адреса, реквизиты и номера документов
-  function clientHay(c){ return normTxt([c.name, c.email, c.addr, c.addrJ, c.org, c.inn, c.ogrn, c.kpp, c.pass, c.note].join(' ')); }
-  // совпадение клиента с запросом: подстрока по текстовым полям ИЛИ по цифрам телефона (от 4 цифр)
-  function clientMatch(c, q){
-    q = normTxt(q).trim(); if (!q) return true;
-    if (clientHay(c).indexOf(q) > -1) return true;
-    var dq = digits(q); return dq.length >= 4 && digits(c.phone).indexOf(dq) > -1;
+  function norm(v) { return String(v == null ? '' : v).toLowerCase().replace(/ё/g, 'е').trim(); }
+  function digits(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function phoneKey(v) {
+    var d = digits(v);
+    if (d.length === 11 && (d[0] === '7' || d[0] === '8')) d = d.slice(1);
+    return d.length === 10 ? d : '';
   }
-  function searchClients(clients, q){ return (clients || []).filter(function(c){ return clientMatch(c, q); }); }
-
-  /* совпадение произвольной строки с запросом: все слова запроса подстрокой ИЛИ телефон по цифрам
-     (с нормализацией 8→7, чтобы «8 900…» находило «+7 900…» и наоборот) */
-  function hayMatch(hay, q){
-    var t = normTxt(q).trim(); if (!t) return false;
-    var hs = normTxt(hay);
-    if (t.split(/\s+/).every(function(x){ return hs.indexOf(x) > -1; })) return true;
-    var dg = digits(q); return dg.length > 3 && digits(hay).indexOf(dg) > -1;
+  function contactText(c) {
+    return [c && c.name, c && c.phone, c && c.phone2, c && c.email, c && c.inn, c && c.ogrn, c && c.passport].filter(Boolean).join(' ');
   }
-
-  /* ---------- дубли (только обнаружение, ничего не объединяет и не удаляет) ---------- */
-  function dupGroups(clients){
-    var G = {}, order = [];
-    (clients || []).forEach(function(c){ var k = phoneKey(c.phone); if (!k) return; if (!G[k]){ G[k] = []; order.push(k); } G[k].push(c); });
-    return order.filter(function(k){ return G[k].length > 1; }).map(function(k){ return G[k]; });
-  }
-
-  /* ---------- «требуют внимания»: заявки ----------
-     deals — заявки; o — колбэки приложения:
-       today 'YYYY-MM-DD'; kindOf(d) → ''|'won'|'lost'; firstOf(d) → заявка на первом этапе воронки;
-       rotOf(d) → норма дней на этапе (0 — без нормы); openOf(d) → число открытых дел; daysOf(d) → дней на этапе; nameOf(d) → имя клиента.
-     Возвращает [{grp, sev:'r'|'y', icon, arg, text}] — grp: nomgr|late|today|nonext|stalled. */
-  function attnDeals(deals, o){
-    var A = [], td = o.today;
-    (deals || []).forEach(function(d){
-      if (d.junk) return;
-      if (o.kindOf(d)) return; // договор и отказ не тревожат
-      var nm = o.nameOf(d) || 'без имени', first = o.firstOf(d);
-      if (first && !d.mgr) A.push({ grp:'nomgr', sev:'r', icon:'users', arg:d.id, text:'Новая заявка без ответственного: ' + nm });
-      if (!first && !o.openOf(d)){
-        if (d.next && d.next <= td) A.push({ grp:d.next < td ? 'late' : 'today', sev:d.next < td ? 'r' : 'y', icon:'funnel', arg:d.id, text:(d.next < td ? 'Просрочено: ' : 'Сегодня: ') + (d.todo || 'связаться') + ' — ' + nm });
-        else if (!d.next) A.push({ grp:'nonext', sev:'y', icon:'funnel', arg:d.id, text:'Нет следующего шага по заявке: ' + nm });
-      }
-      var rot = +o.rotOf(d) || 0, days = o.daysOf(d);
-      if (rot > 0 && days > rot) A.push({ grp:'stalled', sev:'y', icon:'alert', arg:d.id, text:'Без движения ' + days + ' дн. (норма ' + rot + '): ' + nm });
+  function hayMatch(text, q) {
+    var words = norm(q).split(/\s+/).filter(Boolean), raw = String(text == null ? '' : text), n = norm(raw);
+    var phones = {};
+    raw.split(/[^\d+()\-\s]+/).forEach(function(part) {
+      var key = phoneKey(part); if (key) phones[key] = true;
     });
-    return A;
+    var wholePhone = phoneKey(raw); if (wholePhone) phones[wholePhone] = true;
+    return !!words.length && words.every(function(w) {
+      if (n.indexOf(w) >= 0) return true;
+      var key = phoneKey(w);
+      return !!(key && phones[key]);
+    });
   }
+  function matches(client, q) { return !norm(q) || hayMatch(contactText(client), q); }
 
-  /* ---------- сводка по клиенту: ответственный, следующий контакт, открытые дела ----------
-     isFinal(d) → заявка завершена (договор/отказ); today — для подсчёта просрочек. */
-  function clientSummary(c, deals, tasks, isFinal, today){
-    deals = deals || []; tasks = tasks || [];
-    var act = deals.filter(function(d){ return !isFinal(d); });
-    var byNew = function(a, b){ var x = String(a.at || ''), y = String(b.at || ''); return x < y ? 1 : x > y ? -1 : 0; };
-    var pool = (act.length ? act : deals).slice().sort(byNew), respId = '';
-    for (var i = 0; i < pool.length; i++){ if (pool[i].mgr){ respId = pool[i].mgr; break; } }
-    var ids = {}; deals.forEach(function(d){ ids[d.id] = true; });
-    var next = null;
-    act.forEach(function(d){ if (d.next && (!next || d.next < next.due)) next = { due:d.next, title:d.todo || 'связаться', did:d.id }; });
-    var open = 0, late = 0;
-    deals.forEach(function(d){ (d.tasks || []).forEach(function(t){ if (t.done) return; open++; if (today && t.due && t.due < today) late++; }); });
-    tasks.forEach(function(t){ if (t.done || !t.did || !ids[t.did]) return; open++; if (today && t.due && t.due < today) late++; });
-    return { deals:deals, active:act, activeId:act.length ? act[0].id : '', respId:respId, next:next, openTasks:open, lateTasks:late };
-  }
-
-  /* ---------- лента клиента: комментарии клиента + история всех его заявок ---------- */
-  function clientFeed(c, deals, cap){
-    var L = [];
-    ((c && c.hist) || []).forEach(function(x){ L.push({ at:x.at, t:x.t, src:'' }); });
-    (deals || []).forEach(function(d){ (d.hist || []).forEach(function(x){ L.push({ at:x.at, t:x.t, src:d.id }); }); });
-    L.sort(function(a, b){ return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
-    return L.slice(0, cap || 30);
-  }
-
-  /* ---------- права: видит ли сотрудник заявку ----------
-     l — уровень права crm ('all'|true|'own'|false), meId — id сотрудника, d — заявка,
-     o — связанный объект (или null), mineO — объект закреплён за сотрудником. */
-  function seeDeal(l, meId, d, o, mineO){
-    if (l === 'all' || l === true) return true;
-    if (l !== 'own') return false;
-    return d.mgr === meId || !!(o && mineO);
-  }
-
-  /* ---------- защита от дублей: существующий клиент по телефону/email (только поиск) ---------- */
-  function findClientByContacts(clients, q){
-    q = q || {};
-    var k = phoneKey(q.phone), em = normTxt(q.email).trim(), out = [];
-    (clients || []).forEach(function(c){
-      var why = [];
-      if (k && phoneKey(c.phone) === k) why.push('phone');
-      if (em && normTxt(c.email).trim() === em) why.push('email');
-      if (why.length) out.push({ c:c, why:why });
+  function duplicateGroups(clients) {
+    var map = {}, out = [];
+    (clients || []).forEach(function(c) {
+      [c.phone, c.phone2].forEach(function(p) {
+        var key = phoneKey(p); if (!key) return;
+        (map[key] || (map[key] = [])).push(c);
+      });
+    });
+    var seen = {};
+    Object.keys(map).forEach(function(key) {
+      var group = map[key].filter(function(c, i, a) {
+        if (seen[c.id]) return false;
+        return a.findIndex(function(x) { return x.id === c.id; }) === i;
+      });
+      if (group.length > 1) { group.forEach(function(c) { seen[c.id] = true; }); out.push(group); }
     });
     return out;
   }
 
-  /* ---------- строка этапов заказа: обращение → клиент → заявка → объект → смета → договор → оплата → работы ----------
-     d — заявка, c — клиент, ob — связанный объект (или null), calc — {total, inc} (или null),
-     isFirst(d) — заявка ещё на первом этапе воронки.
-     Возвращает {steps:[{k,label,state,view,arg}], current, lost}; state: done|cur|todo. */
-  function orderSteps(d, c, ob, calc, isFirst){
-    var lost = d.junk ? 'Не целевая' : (d.stage === 'Отказ' ? 'Отказ' : '');
-    var hasObj = !!(ob && d.oid), inc = calc ? +calc.inc || 0 : 0;
-    var sent = hasObj && ['Отправлена', 'Утверждена', 'В работе', 'Сдан'].indexOf(ob.status) > -1;
-    var dogovor = hasObj && !!(ob.contractAt || ob.approved || ob.status === 'В работе' || ob.status === 'Сдан');
-    var done = {
-      lead: true,
-      client: !!(c && c.phone),
-      deal: hasObj || !isFirst(d),
-      obj: hasObj,
-      smeta: sent,
-      dogovor: dogovor,
-      oplata: hasObj && inc > 0,
-      raboty: hasObj && ob.status === 'Сдан'
-    };
-    var DEF = [
-      ['lead', 'Обращение', 'deal', d.id],
-      ['client', 'Клиент', 'client', d.cid],
-      ['deal', 'Заявка', 'deal', d.id],
-      ['obj', 'Объект', hasObj ? 'obj' : 'deal', hasObj ? ob.id : d.id],
-      ['smeta', 'Смета', 'obj', hasObj ? ob.id + '|smeta' : ''],
-      ['dogovor', 'Договор', 'obj', hasObj ? ob.id + '|docs' : ''],
-      ['oplata', 'Оплата', 'obj', hasObj ? ob.id + '|money' : ''],
-      ['raboty', 'Работы', 'obj', hasObj ? ob.id + '|money' : '']
-    ];
-    var cur = '';
-    if (!lost) for (var i = 0; i < DEF.length; i++){ if (!done[DEF[i][0]]){ cur = DEF[i][0]; break; } }
-    return { steps:DEF.map(function(s){ return { k:s[0], label:s[1], state:done[s[0]] ? 'done' : s[0] === cur ? 'cur' : 'todo', view:s[2], arg:s[3] }; }), current:cur, lost:lost };
+  function reminders(deals, date, me, boss) {
+    var today = date || new Date().toISOString().slice(0, 10);
+    return (deals || []).filter(function(d) {
+      if (!d.next || d.done || (!boss && d.resp && d.resp !== me)) return false;
+      return d.next <= today;
+    }).sort(function(a, b) { return a.next < b.next ? -1 : 1; });
   }
 
-  /* ---------- «требуют внимания»: заказ (смета, договор, оплаты, старт работ) ----------
-     o: {today, calcOf(ob)→{inc,total}, dealOf(ob)→заявка|null, daysOf(d)→дней на этапе, rotOf(d)→норма дней (0 — без нормы)}.
-     Предупреждает только по существующим данным: без нормы этапа или без утверждения — молчит. */
-  function attnOrders(objs, o){
-    var A = [];
-    (objs || []).forEach(function(ob){
-      if (ob.status === 'Сдан' || ob.status === 'Отказ') return;
-      var d = o.dealOf(ob), nm = (ob.name || 'Объект') + (ob.num ? ' (№' + ob.num + ')' : '');
-      var C = o.calcOf(ob) || {};
-      if (ob.status === 'Отправлена' && d){
-        var rot = +o.rotOf(d) || 0, days = o.daysOf(d);
-        if (rot > 0 && days > rot) A.push({ grp:'order', sev:'y', icon:'pdf', text:'Смета без движения ' + days + ' дн. (норма ' + rot + '): ' + nm, dealId:d.id, objId:ob.id });
-      }
-      if (ob.approved && !(+C.inc > 0) && String(ob.approved.at || '') < o.today)
-        A.push({ grp:'order', sev:'y', icon:'coin', text:'Договор подписан, оплат пока нет: ' + nm, dealId:d && d.id, objId:ob.id });
-      if (ob.status === 'Утверждена' && +C.inc > 0)
-        A.push({ grp:'order', sev:'y', icon:'hard', text:'Оплата получена, работы не начаты: ' + nm, dealId:d && d.id, objId:ob.id });
-    });
-    return A;
-  }
-
-  /* ---------- автоправила этапов: план действий без побочных эффектов ----------
-     Правила с флагом off пропускаются. Автозадачи (task/task2) не дублируются:
-     если открытая задача с тем же ключом уже есть (ctx.open), действие пропускается.
-     Ключ включает этап, поэтому одинаковый текст на разных этапах — разные задачи. */
-  function ruleKey(r){ return [r.act, r.text || '', +r.days || 0, r.who || ''].join('|'); }
-  function planRules(rules, ctx){
-    ctx = ctx || {}; var open = ctx.open || {}, stage = ctx.stage || '', out = [];
-    (rules || []).forEach(function(r){
-      if (!r || r.off) return;
-      var k = stage + '|' + ruleKey(r);
-      if ((r.act === 'task' || r.act === 'task2') && open[k]) return;
-      out.push({ act:r.act, text:r.text || '', days:+r.days || 0, who:r.who || '', key:k });
+  function attentionDeals(deals, today, stages) {
+    var out = [];
+    (deals || []).forEach(function(d) {
+      var items = [], normDays = 3;
+      (stages || []).forEach(function(s) { if (s.name === d.stage && +s.days > 0) normDays = +s.days; });
+      var inactive = Math.floor((new Date(today) - new Date(d.updated || d.created || today)) / 86400000);
+      if (!d.resp) items.push({type:'resp', text:'Не назначен ответственный'});
+      if (!d.next && d.stage !== 'Договор' && d.stage !== 'Отказ') items.push({type:'next', text:'Нет следующего шага'});
+      if (d.next && d.next <= today) items.push({type:d.next < today ? 'late' : 'today', text:d.next < today ? 'Следующий шаг просрочен' : 'Следующий шаг — сегодня'});
+      if (inactive > normDays && d.stage !== 'Договор' && d.stage !== 'Отказ') items.push({type:'idle', text:'Без движения ' + inactive + ' дн.'});
+      if (items.length) out.push({deal:d, items:items});
     });
     return out;
   }
 
-  /* ---------- напоминания для колокольчика (вычисляются из живых данных, не хранятся) ----------
-     tasks: [{due, done, who, title, did}], deals: [{id, next, todo, mgr, name}].
-     o: {today, me, boss, fdate}. Просроченное и сегодняшнее; чужое — только руководителю. */
-  function reminders(tasks, deals, o){
-    var out = [], fd = o.fdate || function(x){ return x; };
-    (tasks || []).forEach(function(t){
-      if (!t || t.done || !t.due) return;
-      if (!o.boss && t.who !== o.me) return;
-      if (t.due < o.today) out.push({ sev:'r', icon:'cal', text:'Просрочено: ' + t.title + ' (' + fd(t.due) + ')', view:t.did ? 'deal' : 'cal', arg:t.did || t.due });
-      else if (t.due === o.today) out.push({ sev:'y', icon:'cal', text:'Сегодня: ' + t.title, view:t.did ? 'deal' : 'cal', arg:t.did || t.due });
+  function fieldsChanged(before, form) {
+    var after = {};
+    Array.prototype.forEach.call(form.elements || [], function(el) {
+      if (!el.name || el.disabled) return;
+      if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
+      if (el.type === 'checkbox') after[el.name] = true;
+      else if (after[el.name] !== undefined) after[el.name] += ',' + el.value;
+      else after[el.name] = el.value;
     });
-    (deals || []).forEach(function(d){
-      if (!d || !d.next) return;
-      if (!o.boss && d.mgr !== o.me) return;
-      if (d.next < o.today) out.push({ sev:'r', icon:'phone', text:'Просрочен следующий шаг: ' + (d.todo || 'связаться') + ' — ' + d.name, view:'deal', arg:d.id });
-      else if (d.next === o.today) out.push({ sev:'y', icon:'phone', text:'Следующий шаг сегодня: ' + (d.todo || 'связаться') + ' — ' + d.name, view:'deal', arg:d.id });
+    var keys = {}, changed = [];
+    Object.keys(before || {}).forEach(function(k) { keys[k] = true; });
+    Object.keys(after).forEach(function(k) { keys[k] = true; });
+    Object.keys(keys).forEach(function(k) {
+      if (String(before[k] == null ? '' : before[k]) !== String(after[k] == null ? '' : after[k])) changed.push(k);
+    });
+    return changed;
+  }
+
+  function planRules(rules, event, ctx) {
+    var out = [], open = {};
+    (ctx.openTasks || []).forEach(function(t) { if (t.rkey) open[t.rkey] = true; });
+    (rules || []).forEach(function(r) {
+      if (!r || !r.on) return;
+      var ok = r.trigger === event.type;
+      if (ok && event.type === 'stage') ok = !r.value || r.value === event.stage;
+      if (ok && event.type === 'field') ok = r.value === event.field && (r.value2 === undefined || r.value2 === '' || String(r.value2) === String(event.value));
+      if (ok && event.type === 'pay') ok = !r.value || +event.sum >= +r.value;
+      if (!ok) return;
+      (r.actions || []).forEach(function(a) {
+        if (!a || !a.kind) return;
+        var key = a.key || (r.id + ':' + a.kind + ':' + (a.text || ''));
+        if (a.kind === 'task' && open[key]) return;
+        var action = Object.assign({}, a, {rkey:key});
+        if (a.kind === 'task') open[key] = true;
+        out.push(action);
+      });
     });
     return out;
   }
 
-  /* ---------- защита формы от случайного закрытия ----------
-     Сравнение снимков полей: before — при открытии (или после сохранения), now — текущее.
-     Элементы [тип, значение]; checkbox/radio хранят boolean. Новые пустые поля не считаются изменением. */
-  /* Быстрый приём обращения: чистые данные и понятные ошибки без побочных эффектов. */
-  function intake(data, today){
-    data = data || {}; var clean = {}, errors = [];
-    ['name', 'phone', 'email', 'addr', 'src', 'what', 'area', 'next', 'todo', 'measure', 'notes'].forEach(function(k){ clean[k] = String(data[k] == null ? '' : data[k]).trim(); });
-    if (!clean.name) errors.push('Укажите имя клиента');
-    if (!phoneKey(clean.phone)) errors.push('Укажите полный телефон клиента');
-    if (clean.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email)) errors.push('Проверьте адрес электронной почты');
-    if (clean.measure && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(clean.measure)) errors.push('Проверьте дату и время замера');
-    clean.next = clean.measure ? clean.measure.slice(0, 10) : clean.next || String(today || '');
-    clean.todo = clean.measure && (!clean.todo || clean.todo === 'Перезвонить') ? 'Провести замер' : clean.todo || 'Перезвонить';
-    return { ok:!errors.length, errors:errors, data:clean };
+  function leadCheck(d) {
+    var errors = {};
+    if (!String(d.name || '').trim()) errors.name = 'Укажите имя или компанию';
+    var phone = digits(d.phone);
+    if (phone.length < 10) errors.phone = 'Нужен телефон: не меньше 10 цифр';
+    if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) errors.email = 'Проверьте адрес почты';
+    return errors;
   }
 
-  function fieldsChanged(before, now){
-    var n = Math.min(before.length, now.length), i;
-    for (i = 0; i < n; i++) if (String(before[i][1]) !== String(now[i][1])) return true;
-    if (before.length > now.length) return true;
-    for (i = before.length; i < now.length; i++){ var v = now[i][1]; if (v !== '' && v !== false && v != null) return true; }
-    return false;
+  function intakePlan(d, date) {
+    var today = date || new Date().toISOString().slice(0, 10);
+    return { stage:d.measureDate ? 'Замер' : 'Новый', next:d.measureDate || today };
   }
 
-  return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
-    dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
-    findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
-    ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, fieldsChanged:fieldsChanged };
-});
+  function findClient(clients, d) {
+    var phone = phoneKey(d.phone), email = norm(d.email);
+    return (clients || []).find(function(c) {
+      return (phone && (phoneKey(c.phone) === phone || phoneKey(c.phone2) === phone)) || (email && norm(c.email) === email);
+    }) || null;
+  }
+
+  function clientChanges(client, d) {
+    var out = {};
+    ['name', 'phone', 'phone2', 'email', 'note', 'inn', 'addr'].forEach(function(k) {
+      if (String(d[k] || '').trim() && String(client[k] || '') !== String(d[k] || '')) out[k] = d[k];
+    });
+    return out;
+  }
+
+  function attentionOrders(deals, objects, clients, today, stages) {
+    var out = [];
+    (deals || []).forEach(function(d) {
+      if (d.done || d.stage === 'Отказ' || d.stage === 'Нецелевой') return;
+      var o = (objects || []).find(function(x) { return x.id === d.oid; });
+      var c = (clients || []).find(function(x) { return x.id === d.cid; }) || {};
+      var C = o && window.objCalc ? window.objCalc(o) : {total:0, inc:0};
+      var items = [], normDays = 3;
+      (stages || []).forEach(function(s) { if (s.name === d.stage && +s.days > 0) normDays = +s.days; });
+      var idle = Math.floor((new Date(today) - new Date(d.updated || d.created || today)) / 86400000);
+      if (d.stage === 'Смета' && idle > normDays) items.push({type:'idle', text:'Смета без движения ' + idle + ' дн.'});
+      if (d.stage === 'Договор' && !(d.pays || []).length && idle > normDays) items.push({type:'pay', text:'Договор без первой оплаты'});
+      if (d.stage === 'Договор' && (d.pays || []).length && o && !o.start) items.push({type:'work', text:'Оплата есть, работы не начаты'});
+      if (items.length) out.push({deal:d, object:o, client:c, calc:C, items:items});
+    });
+    return out;
+  }
+
+  function objectsSummary(items){
+    var out = { count:0, total:0, received:0, debt:0, profit:0 };
+    (items || []).forEach(function(x){
+      if (!x) return;
+      var total = +x.total || 0, received = +x.received || 0;
+      out.count++;
+      out.total += total;
+      out.received += received;
+      out.debt += Math.max(0, total - received);
+      out.profit += +x.profit || 0;
+    });
+    return out;
+  }
+
+  function estimateAudit(rooms){
+    var out = { lines:0, done:0, noPrice:[], noWho:[], notDone:[], doneIds:[] };
+    (rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){
+      if (!l) return;
+      out.lines++;
+      if (l.done){ out.done++; out.doneIds.push(l.id); }
+      else out.notDone.push(l.id);
+      if (!(+l.price > 0)) out.noPrice.push(l.id);
+      if (!l.ty && !l.who) out.noWho.push(l.id);
+    }); });
+    return out;
+  }
+
+  var CRM = { norm:norm, digits:digits, phoneKey:phoneKey, hayMatch:hayMatch, matches:matches, duplicateGroups:duplicateGroups, reminders:reminders, attentionDeals:attentionDeals, fieldsChanged:fieldsChanged, planRules:planRules, leadCheck:leadCheck, intakePlan:intakePlan, findClient:findClient, clientChanges:clientChanges, attentionOrders:attentionOrders, objectsSummary:objectsSummary, estimateAudit:estimateAudit };
+  if (typeof module !== 'undefined' && module.exports) module.exports = CRM;
+  else root.CRM = CRM;
+})(typeof window !== 'undefined' ? window : globalThis);
