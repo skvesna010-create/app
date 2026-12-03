@@ -77,6 +77,58 @@ textarea{resize:vertical}
   .kpi b,.kpim .kv,.grid4.kpim b:first-child{font-size:18px}
   .cpst{flex-basis:96px}
 }
+/* Быстрая карточка заявки: номер читается целиком, действия и этапы не обрезаются. */
+.peek,.peek .ph,.peek .pb,.peek .ph .grow,.pcall,.pgrid,.ptemp,.ptasks,.ptask,
+.stbar.sm,.stbar.sm button,.stbar.sm button span,.mpath,.msteps,.mst,.mst .mt{
+  min-width:0;max-width:100%;
+}
+.peek .pb{overflow-x:hidden}
+.peek .ph{flex-wrap:wrap;align-items:flex-start}
+.peek .ph .grow{flex:1 1 180px}
+.peek .ph b{overflow-wrap:anywhere;line-height:1.3}
+.peek .ph .x{width:40px;height:40px;flex:none;margin:-8px -8px -8px 0;display:grid;place-items:center}
+.stbar.sm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible}
+.stbar.sm button{width:100%;min-height:44px;padding:8px 6px;display:flex;align-items:center;justify-content:center;
+  white-space:normal;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.stbar.sm button span{min-width:0;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.pcall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.pcall .btn{width:100%;min-height:44px;padding:8px 10px;justify-content:center;text-align:center}
+.pcall a.btn{grid-column:1/-1;white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums lining-nums;
+  font-size:15px;letter-spacing:0}
+.pcall a.btn .ic{flex:none}
+.ptask .grow{overflow-wrap:anywhere;line-height:1.4}
+.qd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.qd .btn{width:100%;min-height:38px}
+
+/* Сквозной путь: все шаги видны ровной сеткой, без горизонтального скролла. */
+.msteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:6px;
+  overflow:visible;padding-bottom:0;width:100%}
+.mst{min-width:0;width:100%;min-height:64px;padding:8px;align-items:flex-start}
+.mst .mi{margin-top:1px}
+.mst .mt{flex:1;gap:2px}
+.mst b,.mst small{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.mpath>.row{align-items:flex-start}
+.mpath>.row .pathsel{flex:1 1 190px}
+
+@media (max-width:640px){
+  .peek .ph{padding:12px}
+  .peek .pb{padding:12px 12px calc(30px + env(safe-area-inset-bottom))}
+  .stbar.sm{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stbar.sm button{font-size:12.5px;min-height:46px}
+  .pcall{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pcall .btn:last-child{grid-column:1/-1}
+  .ptask{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px 2px}
+  .ptask small{grid-column:2;white-space:normal;line-height:1.35}
+  .msteps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mst{min-height:68px;padding:8px 7px}
+  .mst b{font-size:12.5px}
+  .mst small{font-size:11.5px}
+  .mpath>.row .muted{flex-basis:100%;line-height:1.4}
+}
+@media (max-width:340px){
+  .msteps{grid-template-columns:minmax(0,1fr)}
+  .pcall a.btn{font-size:14px}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
