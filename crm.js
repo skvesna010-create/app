@@ -85,6 +85,75 @@
     return d.mgr === meId || !!(o && mineO);
   }
 
+  /* ---------- защита от дублей: существующий клиент по телефону/email (только поиск) ---------- */
+  function findClientByContacts(clients, q){
+    q = q || {};
+    var k = phoneKey(q.phone), em = normTxt(q.email).trim(), out = [];
+    (clients || []).forEach(function(c){
+      var why = [];
+      if (k && phoneKey(c.phone) === k) why.push('phone');
+      if (em && normTxt(c.email).trim() === em) why.push('email');
+      if (why.length) out.push({ c:c, why:why });
+    });
+    return out;
+  }
+
+  /* ---------- строка этапов заказа: обращение → клиент → заявка → объект → смета → договор → оплата → работы ----------
+     d — заявка, c — клиент, ob — связанный объект (или null), calc — {total, inc} (или null),
+     isFirst(d) — заявка ещё на первом этапе воронки.
+     Возвращает {steps:[{k,label,state,view,arg}], current, lost}; state: done|cur|todo. */
+  function orderSteps(d, c, ob, calc, isFirst){
+    var lost = d.junk ? 'Не целевая' : (d.stage === 'Отказ' ? 'Отказ' : '');
+    var hasObj = !!(ob && d.oid), inc = calc ? +calc.inc || 0 : 0;
+    var sent = hasObj && ['Отправлена', 'Утверждена', 'В работе', 'Сдан'].indexOf(ob.status) > -1;
+    var dogovor = hasObj && !!(ob.contractAt || ob.approved || ob.status === 'В работе' || ob.status === 'Сдан');
+    var done = {
+      lead: true,
+      client: !!(c && c.phone),
+      deal: hasObj || !isFirst(d),
+      obj: hasObj,
+      smeta: sent,
+      dogovor: dogovor,
+      oplata: hasObj && inc > 0,
+      raboty: hasObj && ob.status === 'Сдан'
+    };
+    var DEF = [
+      ['lead', 'Обращение', 'deal', d.id],
+      ['client', 'Клиент', 'client', d.cid],
+      ['deal', 'Заявка', 'deal', d.id],
+      ['obj', 'Объект', hasObj ? 'obj' : 'deal', hasObj ? ob.id : d.id],
+      ['smeta', 'Смета', 'obj', hasObj ? ob.id + '|smeta' : ''],
+      ['dogovor', 'Договор', 'obj', hasObj ? ob.id + '|docs' : ''],
+      ['oplata', 'Оплата', 'obj', hasObj ? ob.id + '|money' : ''],
+      ['raboty', 'Работы', 'obj', hasObj ? ob.id + '|money' : '']
+    ];
+    var cur = '';
+    if (!lost) for (var i = 0; i < DEF.length; i++){ if (!done[DEF[i][0]]){ cur = DEF[i][0]; break; } }
+    return { steps:DEF.map(function(s){ return { k:s[0], label:s[1], state:done[s[0]] ? 'done' : s[0] === cur ? 'cur' : 'todo', view:s[2], arg:s[3] }; }), current:cur, lost:lost };
+  }
+
+  /* ---------- «требуют внимания»: заказ (смета, договор, оплаты, старт работ) ----------
+     o: {today, calcOf(ob)→{inc,total}, dealOf(ob)→заявка|null, daysOf(d)→дней на этапе, rotOf(d)→норма дней (0 — без нормы)}.
+     Предупреждает только по существующим данным: без нормы этапа или без утверждения — молчит. */
+  function attnOrders(objs, o){
+    var A = [];
+    (objs || []).forEach(function(ob){
+      if (ob.status === 'Сдан' || ob.status === 'Отказ') return;
+      var d = o.dealOf(ob), nm = (ob.name || 'Объект') + (ob.num ? ' (№' + ob.num + ')' : '');
+      var C = o.calcOf(ob) || {};
+      if (ob.status === 'Отправлена' && d){
+        var rot = +o.rotOf(d) || 0, days = o.daysOf(d);
+        if (rot > 0 && days > rot) A.push({ grp:'order', sev:'y', icon:'pdf', text:'Смета без движения ' + days + ' дн. (норма ' + rot + '): ' + nm, dealId:d.id, objId:ob.id });
+      }
+      if (ob.approved && !(+C.inc > 0) && String(ob.approved.at || '') < o.today)
+        A.push({ grp:'order', sev:'y', icon:'coin', text:'Договор подписан, оплат пока нет: ' + nm, dealId:d && d.id, objId:ob.id });
+      if (ob.status === 'Утверждена' && +C.inc > 0)
+        A.push({ grp:'order', sev:'y', icon:'hard', text:'Оплата получена, работы не начаты: ' + nm, dealId:d && d.id, objId:ob.id });
+    });
+    return A;
+  }
+
   return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients,
-    dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal };
+    dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
+    findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders };
 });
