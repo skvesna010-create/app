@@ -282,9 +282,69 @@
     return false;
   }
 
+  /* Календарные даты принадлежат пользователю, а не UTC. Timestamp по-прежнему хранится в ISO. */
+  function asLocalDate(d){
+    if (d == null) return new Date();
+    if (Object.prototype.toString.call(d) === '[object Date]') return d;
+    if (typeof d === 'string'){
+      var m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(+m[1], +m[2] - 1, +m[3], 12);
+    }
+    return new Date(d);
+  }
+  function dateISO(d){
+    if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+    var x = asLocalDate(d); if (isNaN(x.getTime())) return '';
+    return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+  }
+  function monthISO(d){ return dateISO(d).slice(0, 7); }
+  function addDays(d, n){ var x = asLocalDate(d); x.setDate(x.getDate() + (+n || 0)); return dateISO(x); }
+  function shiftMonth(d, n){
+    var x = asLocalDate(d); return monthISO(new Date(x.getFullYear(), x.getMonth() + (+n || 0), 1, 12));
+  }
+
+  function stockBalance(movements){
+    var out = {};
+    (movements || []).forEach(function(m){ out[m.mid] = (out[m.mid] || 0) + (m.kind === 'in' ? 1 : -1) * (+m.qty || 0); });
+    return out;
+  }
+
+  /* Средняя фактическая цена остатка. Нулевая цена приёмки не обнуляет уже известную себестоимость. */
+  function stockSummary(movements, materials){
+    var mats = (materials || []).slice(), byMat = {}, state = {}, order = [];
+    mats.forEach(function(m){ byMat[m.id] = m; order.push(m.id); });
+    (movements || []).forEach(function(m){ if (!byMat[m.mid]){ byMat[m.mid] = { id:m.mid, name:'Материал недоступен', unit:'', price:0, missing:true }; order.push(m.mid); } });
+    order.forEach(function(id){ state[id] = { qty:0, cost:0 }; });
+    (movements || []).map(function(m, i){ return { m:m, i:i }; }).sort(function(a, b){ return String(a.m.d || '').localeCompare(String(b.m.d || '')) || a.i - b.i; }).forEach(function(x){
+      var m = x.m, s = state[m.mid]; if (!s) return;
+      var q = +m.qty || 0, mat = byMat[m.mid];
+      if (m.kind === 'in'){
+        var price = +m.price || s.cost || +mat.price || 0, next = s.qty + q;
+        if (q > 0 && next > 0) s.cost = Math.max(0, (s.qty * s.cost + q * price) / next);
+        else if (!s.cost) s.cost = price;
+        s.qty = next;
+      } else s.qty -= q;
+    });
+    var items = order.map(function(id){
+      var m = byMat[id], s = state[id], min = +m.min || 0;
+      return { material:m, id:id, balance:s.qty, min:min, cost:s.cost || +m.price || 0, value:s.qty * (s.cost || +m.price || 0), low:min > 0 && s.qty <= min, negative:s.qty < 0 };
+    });
+    return { items:items, value:items.reduce(function(a, x){ return a + x.value; }, 0), low:items.filter(function(x){ return x.low; }).length,
+      negative:items.filter(function(x){ return x.negative; }).length, inStock:items.filter(function(x){ return x.balance > 0; }).length };
+  }
+
+  function cashLedger(objects, general){
+    var rows = [], seq = 0;
+    (objects || []).forEach(function(o){ (o.pays || []).forEach(function(p){ rows.push({ id:p.id || '', d:p.d || '', kind:p.kind || '', cat:p.cat || '', sum:+p.sum || 0, note:p.note || '', who:p.who || '', oid:o.id || '', onum:o.num || '', oname:o.name || '', source:'object', payment:p, object:o, seq:seq++ }); }); });
+    (general || []).forEach(function(p){ rows.push({ id:p.id || '', d:p.d || '', kind:p.kind || '', cat:p.cat || '', sum:+p.sum || 0, note:p.note || '', who:p.who || '', oid:'', onum:'', oname:'Общие операции компании', source:'general', payment:p, object:null, seq:seq++ }); });
+    return rows.sort(function(a, b){ return String(b.d).localeCompare(String(a.d)) || b.seq - a.seq; });
+  }
+
   return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
     dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
     findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
     ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
-    estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged };
+    estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
+    dateISO:dateISO, monthISO:monthISO, addDays:addDays, shiftMonth:shiftMonth,
+    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger };
 });

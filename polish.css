@@ -307,3 +307,22 @@ textarea{resize:vertical}
   .smquick.est-quick{grid-template-columns:minmax(0,1fr) auto auto}.smquick.est-quick>div{display:none}
   .est-sec-create{grid-template-columns:1fr}.est-sec-create .btn{min-height:40px}
 }
+
+/* Склад и финансы: читаемые фильтры, сводки и фокус на любом экране. */
+.ops-filter{align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.ops-filter>input{flex:1 1 240px;min-width:0}
+.ops-filter>select{flex:0 1 190px;min-width:140px}
+.ops-stock-available{margin:10px 0}
+.ops-stock-kpis{margin-bottom:12px}
+.ops-ledger{margin-top:14px}
+.ops-ledger-summary{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-size:12px}
+.ops-ledger-summary>span{min-width:0}
+.ops-ledger-summary b,.ops-ledger-summary span,.ops-stock-kpis b{font-variant-numeric:tabular-nums}
+.ops-filter input:focus-visible,.ops-filter select:focus-visible,.ops-ledger button:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+@media (max-width:760px){
+  .ops-stock-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ops-filter{display:grid;grid-template-columns:minmax(0,1fr)}
+  .ops-filter>input,.ops-filter>select{width:100%;max-width:none;min-width:0}
+  .ops-ledger-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+  .ops-ledger-summary>span{min-width:0}
+}

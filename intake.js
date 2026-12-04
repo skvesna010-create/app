@@ -90,7 +90,7 @@
     var view = document.getElementById('view');
     if (view) view.innerHTML = '<div class="card"><h2>Не удалось загрузить CRM</h2><p>Обновите страницу. Если ошибка повторится, проверьте подключение к сети.</p></div>';
   }
-  fetch('app.js?v=f6smsec1', { credentials:'same-origin' }).then(function(response){
+  fetch('app.js?v=f7ops001', { credentials:'same-origin' }).then(function(response){
     if (!response.ok) throw new Error('app.js: HTTP ' + response.status);
     return response.text();
   }).then(function(source){
@@ -99,6 +99,11 @@
       var end = source.indexOf(patch.end, start + patch.start.length);
       if (start < 0 || end < 0 || source.indexOf(patch.start, start + 1) > -1) throw new Error('Не найден блок патча: ' + patch.start);
       source = source.slice(0, start) + patch.source.join('\n') + source.slice(end);
+    });
+    (window.DPRO_REPLACEMENTS || []).forEach(function(rule){
+      var parts = source.split(rule.find), count = parts.length - 1;
+      if (!count || (rule.count != null && count !== rule.count)) throw new Error('Не найдено точное заменяемое правило: ' + (rule.name || 'без имени'));
+      source = parts.join(rule.replace);
     });
     window.eval(source + '\n//# sourceURL=app.js');
   }).catch(fail);
