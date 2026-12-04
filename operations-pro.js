@@ -1,32 +1,212 @@
-/* ДОМИЛИЯ · операционный контур: местный календарь, склад и деньги. */
+/* Домилия Про — надёжность дат, складской контур и финансовый журнал. */
 (function(){
   'use strict';
-  if(!window.CRM)return;
-  if(!Date.prototype.dproDate)Object.defineProperty(Date.prototype,'dproDate',{value:function(){return CRM.dateISO(this);},configurable:true});
-  if(!Date.prototype.dproMonth)Object.defineProperty(Date.prototype,'dproMonth',{value:function(){return CRM.monthISO(this);},configurable:true});
-  window.DPRO_PATCHES=window.DPRO_PATCHES||[];
-  window.DPRO_REPLACEMENTS=window.DPRO_REPLACEMENTS||[];
-  window.DPRO_PATCHES.push({
-    name:'операционный контур склада и денег',
-    find:'renderNav();',
-    source:[
-      "var stockBal=function(){return CRM.stockBalance(S.stock||[]);};",
-      "var stockRows=function(){return CRM.stockSummary(S.stock||[],S.materials||[]);};",
-      "V.stock=function(w){var q=uiGet('stockQ',''),kind=uiGet('stockKind','all');var rows=stockRows().filter(function(x){return(!q||x.name.toLowerCase().indexOf(q.toLowerCase())>=0)&&(kind==='all'||kind==='low'&&x.low||kind==='negative'&&x.negative||kind==='available'&&x.qty>0);});var moves=(S.stock||[]).slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date));});var value=rows.reduce(function(a,x){return a+Math.max(0,x.value);},0),low=rows.filter(function(x){return x.low;}).length,neg=rows.filter(function(x){return x.negative;}).length;",
-      "w.innerHTML=pg('Склад','Движения, себестоимость и контроль остатков','<button class=\"btn sec\" onclick=\"exportStock()\">Excel</button> <button class=\"btn sec\" onclick=\"stockMove(\\'out\\')\">Выдача</button> <button class=\"btn\" onclick=\"stockMove(\\'in\\')\">Приход</button>')+'<div class=\"ops-stock-kpis mb\"><div class=\"card kpi\"><div class=\"lb\">Стоимость остатков</div><div class=\"vl\">'+money(value)+'</div></div><div class=\"card kpi\"><div class=\"lb\">Позиции</div><div class=\"vl\">'+rows.filter(function(x){return x.qty!==0;}).length+'</div></div><div class=\"card kpi\"><div class=\"lb\">Ниже минимума</div><div class=\"vl\" style=\"color:var(--amber)\">'+low+'</div></div><div class=\"card kpi\"><div class=\"lb\">Отрицательные</div><div class=\"vl\" style=\"color:var(--red)\">'+neg+'</div></div></div><div class=\"row mb\"><input class=\"inp\" style=\"max-width:360px\" placeholder=\"Материал или удалённая позиция\" value=\"'+esc(q)+'\" oninput=\"uiSet('stockQ',this.value)\"><select class=\"inp\" style=\"max-width:190px\" onchange=\"uiSet('stockKind',this.value)\"><option value=\"all\">Все позиции</option><option value=\"available\" '+(kind==='available'?'selected':'')+'>В наличии</option><option value=\"low\" '+(kind==='low'?'selected':'')+'>Ниже минимума</option><option value=\"negative\" '+(kind==='negative'?'selected':'')+'>Минус</option></select></div><div class=\"card tbl-wrap mb\"><table class=\"tbl\"><thead><tr><th>Материал</th><th class=\"num\">Приход</th><th class=\"num\">Выдача</th><th class=\"num\">Остаток</th><th class=\"num\">Минимум</th><th class=\"num\">Себестоимость</th><th class=\"num\">Стоимость</th><th></th></tr></thead><tbody>'+(rows.map(function(x){return'<tr><td class=\"b\">'+esc(x.name)+(x.missing?' <span class=\"pill red\">нет в справочнике</span>':'')+'<div class=\"tiny muted\">'+esc(x.unit)+'</div></td><td class=\"num\">'+esc(x.inQty)+'</td><td class=\"num\">'+esc(x.outQty)+'</td><td class=\"num xb\" style=\"color:'+(x.negative?'var(--red)':x.low?'var(--amber)':'var(--g)')+'\">'+esc(x.qty)+' '+esc(x.unit)+(x.low?' <span class=\"pill amber\">заказать</span>':'')+'</td><td class=\"num\"><input class=\"inp\" style=\"width:85px;padding:5px;text-align:right\" type=\"number\" min=\"0\" step=\"0.01\" value=\"'+esc(x.min)+'\" '+(x.missing?'disabled':'')+' onchange=\"setMatMin(\\''+x.id+'\\',this.value)\"></td><td class=\"num\">'+money(x.cost)+'</td><td class=\"num\">'+money(x.value)+'</td><td><button class=\"btn sm sec\" onclick=\"stockMove(null,\\''+x.id+'\\')\">Движение</button></td></tr>';}).join('')||'<tr><td colspan=\"8\" class=\"empty\">Нет позиций по фильтру</td></tr>')+'</tbody></table></div><div class=\"card p\"><h3>Последние движения · '+Math.min(300,moves.length)+' из '+moves.length+'</h3><div class=\"tbl-wrap\"><table class=\"tbl\"><thead><tr><th>Дата</th><th>Материал</th><th>Тип</th><th class=\"num\">Количество</th><th>Объект</th><th>Комментарий</th><th></th></tr></thead><tbody>'+(moves.slice(0,300).map(function(m){var m0=matById(m.mat),o=objById(m.objId);return'<tr><td>'+fmt(m.date)+'</td><td>'+esc(m0?m0.name:'Удалённый материал')+'</td><td>'+(m.kind==='in'?'<span class=\"pill\">приход</span>':'<span class=\"pill gray\">выдача</span>')+'</td><td class=\"num\">'+esc(m.qty)+' '+esc(m0?m0.unit:'')+'</td><td>'+esc(o?o.num:'—')+'</td><td>'+esc(m.note||'')+'</td><td><button class=\"btn sm ghost\" title=\"Удалить движение\" onclick=\"deleteStockMove(\\''+m.id+'\\')\">×</button></td></tr>';}).join('')||'<tr><td colspan=\"7\" class=\"empty\">Движений пока нет</td></tr>')+'</tbody></table></div></div>';};",
-      "window.setMatMin=function(id,value){var m=matById(id);if(!m)return;m.min=Math.max(0,+value||0);save();V.stock(document.getElementById('content'));};",
-      "window.stockMove=function(kind,matId){if(!S.materials.length)return toast('Сначала добавьте материал в справочник');var kind=kind||'in';modal((kind==='in'?'Приход':'Выдача')+' материала','<div class=\"fld\"><label class=\"f\">Материал</label><select id=\"smMat\" class=\"inp\">'+S.materials.map(function(m){return'<option value=\"'+m.id+'\" '+(m.id===matId?'selected':'')+'>'+esc(m.name)+'</option>';}).join('')+'</select></div><div class=\"g2\"><div class=\"fld\"><label class=\"f\">Количество</label><input id=\"smQty\" class=\"inp\" type=\"number\" min=\"0.01\" step=\"0.01\"></div><div class=\"fld\"><label class=\"f\">Дата</label><input id=\"smDate\" class=\"inp\" type=\"date\" value=\"'+today()+'\"></div></div><div class=\"g2\"><div class=\"fld\"><label class=\"f\">'+(kind==='in'?'Цена закупки за ед., ₽':'Расчётная себестоимость')+'</label><input id=\"smPrice\" class=\"inp\" type=\"number\" min=\"0\" '+(kind==='in'?'':'disabled')+'></div><div class=\"fld\"><label class=\"f\">Объект</label><select id=\"smObj\" class=\"inp\"><option value=\"\">Общий склад</option>'+S.objects.map(function(o){return'<option value=\"'+o.id+'\">'+esc(o.num)+'</option>';}).join('')+'</select></div></div><div class=\"fld\"><label class=\"f\">Комментарий</label><input id=\"smNote\" class=\"inp\"></div><div id=\"smHint\" class=\"small muted\"></div>',[{t:'Сохранить',c:'',fn:function(){var matId=$('#smMat').value,qty=+$('#smQty').value,price=+$('#smPrice').value||0,mat=matById(matId),bal=CRM.stockBalance(S.stock||[])[matId]||{inQty:0,outQty:0,cost:mat.price||0};var available=bal.inQty-bal.outQty;if(!(qty>0))return toast('Количество должно быть больше нуля',1);if(kind==='out'&&qty>available+0.000001)return toast('Недостаточно: доступно '+CRM.round2(available)+' '+(mat.unit||''),1);var m={id:uid('s'),date:$('#smDate').value||today(),mat:matId,kind:kind,qty:qty,price:kind==='in'?price:bal.cost,total:CRM.round2(qty*(kind==='in'?price:bal.cost)),objId:$('#smObj').value,note:$('#smNote').value.trim(),materialPrice:mat.price||0};S.stock.push(m);if(kind==='in'&&m.objId&&m.total>0){var o=objById(m.objId);o.pays.push({id:uid('p'),date:m.date,kind:'out',sum:m.total,note:'Закупка: '+mat.name});pushHist(o,'Закупка материала','Закупка '+mat.name+': '+money(m.total));}save();closeModal();toast('Движение сохранено');route();}}]);};",
-      "window.deleteStockMove=function(id){var m=S.stock.find(function(x){return x.id===id;});if(!m)return;var without=S.stock.filter(function(x){return x.id!==id;}),bal=CRM.stockBalance(without)[m.mat]||{inQty:0,outQty:0};if(bal.inQty-bal.outQty<0)return toast('Нельзя удалить: следующие выдачи создадут отрицательный остаток',1);if(!confirm('Удалить движение? Связанная бухгалтерская запись не удаляется автоматически.'))return;S.stock=without;save();toast('Движение удалено');route();};",
-      "window.exportStock=function(){var rows=stockRows(),moves=(S.stock||[]).slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date));});xls('sklad-'+today(),[{name:'Остатки',rows:[['Материал','Ед.','Приход','Выдача','Остаток','Минимум','Средняя себестоимость','Стоимость','Статус']].concat(rows.map(function(x){return[x.name,x.unit,x.inQty,x.outQty,x.qty,x.min,x.cost,x.value,x.negative?'Минус':x.low?'Ниже минимума':'Норма'];}))},{name:'Движение',rows:[['Дата','Материал','Тип','Количество','Цена','Сумма','Объект','Комментарий']].concat(moves.map(function(m){var mat=matById(m.mat),o=objById(m.objId);return[m.date,mat?mat.name:'Удалённый материал',m.kind==='in'?'Приход':'Выдача',m.qty,m.price||0,m.total||0,o?o.num:'',m.note||''];}))}]});};",
-      "var opsMoneyBase=V.money;V.money=function(w){opsMoneyBase.apply(this,arguments);var rows=CRM.cashLedger(S.objects,S.general),q=uiGet('moneyLedgerQ',''),kind=uiGet('moneyLedgerKind','all'),per=uiGet('moneyLedgerPer','all'),tm=today().slice(0,7);rows=rows.filter(function(p){return(!q||String(p.note||'').toLowerCase().indexOf(q.toLowerCase())>=0||String(p.onum||'').toLowerCase().indexOf(q.toLowerCase())>=0||String(p.cat||'').toLowerCase().indexOf(q.toLowerCase())>=0)&&(kind==='all'||p.kind===kind)&&(per==='all'||per==='month'&&String(p.date).slice(0,7)===tm||per==='object'&&p.oid);});var inc=rows.filter(function(p){return p.kind==='in';}).reduce(function(a,p){return a+(+p.sum||0);},0),out=rows.filter(function(p){return p.kind==='out';}).reduce(function(a,p){return a+(+p.sum||0);},0);window._opsMoneyRows=rows;var host=document.createElement('section');host.className='card p mt ops-ledger';host.innerHTML='<div class=\"row between mb\"><div><h3 style=\"margin:0\">Единый журнал операций</h3><div class=\"small muted\">'+rows.length+' операций · приход '+money(inc)+' · расход '+money(out)+' · итог '+money(inc-out)+'</div></div><button class=\"btn sec sm\" onclick=\"exportMoneyLedger()\">Excel выборки</button></div><div class=\"row mb\"><input class=\"inp\" style=\"max-width:330px\" placeholder=\"Объект, категория или комментарий\" value=\"'+esc(q)+'\" oninput=\"uiSet('moneyLedgerQ',this.value)\"><select class=\"inp\" style=\"max-width:150px\" onchange=\"uiSet('moneyLedgerKind',this.value)\"><option value=\"all\">Приход и расход</option><option value=\"in\" '+(kind==='in'?'selected':'')+'>Только приход</option><option value=\"out\" '+(kind==='out'?'selected':'')+'>Только расход</option></select><select class=\"inp\" style=\"max-width:180px\" onchange=\"uiSet('moneyLedgerPer',this.value)\"><option value=\"all\">Весь период</option><option value=\"month\" '+(per==='month'?'selected':'')+'>Текущий месяц</option><option value=\"object\" '+(per==='object'?'selected':'')+'>Только объекты</option></select></div><div class=\"tbl-wrap\"><table class=\"tbl\"><thead><tr><th>Дата</th><th>Тип</th><th>Объект</th><th>Категория</th><th>Комментарий</th><th class=\"num\">Сумма</th></tr></thead><tbody>'+(rows.slice(0,300).map(function(p){return'<tr '+(p.oid?'class=\"click\" onclick=\"go(\\'obj\\',\\''+p.oid+'|money\\')\"':'')+'><td>'+fmt(p.date)+'</td><td>'+(p.kind==='in'?'<span class=\"pill\">приход</span>':'<span class=\"pill red\">расход</span>')+'</td><td>'+esc(p.onum||'Общая операция')+'</td><td>'+esc(p.cat||'—')+'</td><td>'+esc(p.note||'')+'</td><td class=\"num b\" style=\"color:'+(p.kind==='in'?'var(--g)':'var(--red)')+'\">'+(p.kind==='in'?'+':'−')+money(p.sum)+'</td></tr>';}).join('')||'<tr><td colspan=\"6\" class=\"empty\">Нет операций по выбранным условиям</td></tr>')+'</tbody></table></div>'+(rows.length>300?'<div class=\"small muted mt8\">Показаны 300 новейших операций. Excel выгружает всю текущую выборку.</div>':'');w.appendChild(host);};",
-      "window.exportMoneyLedger=function(){var rows=window._opsMoneyRows||[];xls('operacii-'+today(),[{name:'Операции',rows:[['Дата','Тип','Объект','Категория','Комментарий','Сумма']].concat(rows.map(function(p){return[p.date,p.kind==='in'?'Приход':'Расход',p.onum||'Общая операция',p.cat||'',p.note||'',p.kind==='in'?p.sum:-p.sum];}))}]});};",
-      "var opsOrigAttn=attnItems;attnItems=function(){var a=opsOrigAttn();stockRows().filter(function(x){return x.low||x.negative;}).slice(0,10).forEach(function(x){a.push({ic:x.negative?'⛔':'▤',t:(x.negative?'Отрицательный':'Минимальный')+' остаток: '+x.name,d:'Доступно '+x.qty+' '+x.unit+(x.min?' при минимуме '+x.min+' '+x.unit:''),go:function(){go('stock');}});});return a;};",
-      "var opsPersonBase=V.person;V.person=function(w){opsPersonBase.apply(this,arguments);var accessLink=w.querySelector('[data-ops-access]');if(accessLink)accessLink.onclick=function(e){e.preventDefault();go('access');};};",
-      'renderNav();'
-    ]
+  if (!window.CRM) throw new Error('CRM должна загрузиться перед operations-pro.js');
+  if (!Date.prototype.dproDate) Object.defineProperty(Date.prototype, 'dproDate', { configurable:true, value:function(){ return window.CRM.dateISO(this); } });
+  if (!Date.prototype.dproMonth) Object.defineProperty(Date.prototype, 'dproMonth', { configurable:true, value:function(){ return window.CRM.monthISO(this); } });
+
+  var patch = {
+    start:'/* ================= запуск =================',
+    end:'renderNav();',
+    source:`
+/* Операционный контур: единый расчёт склада, предупреждения и журнал денег. */
+stockBal = function(){ return CRM.stockBalance(S.stock || []); };
+
+function opsStockExport(summary){
+  var balances = [['Материал', 'Ед.', 'Остаток', 'Минимум', 'Средняя закупка', 'Стоимость', 'Статус']];
+  summary.items.forEach(function(x){ balances.push([x.material.name, x.material.unit || '', x.balance, x.min || '', Math.round(x.cost), Math.round(x.value), x.negative ? 'Минус' : x.low ? 'Нужна закупка' : 'Норма']); });
+  var moves = [['Дата', 'Материал', 'Операция', 'Количество', 'Цена закупки', 'Объект', 'Комментарий']];
+  (S.stock || []).slice().reverse().forEach(function(m){ var mt = byId(S.cat.mats, m.mid), o = byId(S.objs, m.oid); moves.push([m.d || '', mt ? mt.name : 'Материал недоступен', m.kind === 'in' ? 'Приход' : 'Выдача', +m.qty || 0, +m.price || 0, o ? '№' + o.num + ' ' + o.name : '', m.note || '']); });
+  saveBook('sklad-' + today() + '.xlsx', [{ name:'Остатки', rows:balances, cols:[42, 8, 12, 12, 18, 16, 18] }, { name:'Движение', rows:moves, cols:[13, 42, 14, 12, 16, 30, 40] }]);
+  logA('Склад: выгружены остатки и движение');
+}
+
+V.stock = function(w){
+  title('Склад');
+  var mats = S.cat.mats = S.cat.mats || [], moves = S.stock = S.stock || [];
+  if (!mats.length){
+    w.appendChild(card(null, [empty('Сначала добавьте материалы в справочнике.'), btn('book', 'Открыть справочник материалов', '', function(){ go('cat', 'mats'); })]));
+    return;
+  }
+  var summary = CRM.stockSummary(moves, mats), bal = CRM.stockBalance(moves);
+  $('#barR').appendChild(btn('xls', 'Склад Excel', 'lt', function(){ opsStockExport(CRM.stockSummary(S.stock, S.cat.mats)); }));
+  w.appendChild(h('div', { class:'grid4 ops-stock-kpis' }, [
+    kpi(rub(summary.value), 'стоимость остатков по закупкам', 'g'),
+    kpi(String(summary.inStock), 'материалов в наличии'),
+    kpi(String(summary.low), 'на минимуме или ниже', summary.low ? 'y' : 'g'),
+    kpi(String(summary.negative), 'отрицательных остатков', summary.negative ? 'r' : 'g')
+  ]));
+
+  var f = { mid:mats[0].id, qty:'', kind:'in', oid:'', price:'', d:today(), note:'' };
+  var available = h('div', { class:'hint b ops-stock-available', role:'status' });
+  var qtyInput = inp(f, 'qty', 'number', function(){ syncForm(); }, { min:'0.001', step:'any', inputmode:'decimal', placeholder:'0' });
+  var priceInput = inp(f, 'price', 'number', null, { min:'0', step:'0.01', inputmode:'decimal', placeholder:'за единицу' });
+  var kindSelect = sel(f, 'kind', [['in', 'Приход на склад'], ['out', 'Выдача на объект']], function(){ syncForm(); });
+  var matSelect = sel(f, 'mid', mats.map(function(m){ return [m.id, m.name + (m.unit ? ', ' + m.unit : '')]; }), function(){ syncForm(); });
+  var objSelect = sel(f, 'oid', [['', '— без объекта —']].concat(S.objs.filter(function(o){ return o.status !== 'Отказ'; }).map(function(o){ return [o.id, '№' + o.num + ' ' + o.name]; })));
+  function syncForm(){
+    var mt = byId(mats, f.mid), have = +bal[f.mid] || 0, q = +f.qty || 0, unit = mt && mt.unit ? ' ' + mt.unit : '';
+    priceInput.disabled = f.kind !== 'in';
+    available.className = 'hint ops-stock-available ' + (f.kind === 'out' && q > have ? 'r' : 'b');
+    if (f.kind === 'out') available.textContent = 'Доступно сейчас: ' + num(have) + unit + (q ? ' · после выдачи: ' + num(have - q) + unit : '') + (q > have ? '. Недостаточно материала — операция не будет записана.' : '');
+    else available.textContent = 'Сейчас на складе: ' + num(have) + unit + (q ? ' · после прихода: ' + num(have + q) + unit : '');
+  }
+  w.appendChild(card('Приход / выдача', [
+    h('div', { class:'grid4' }, [field('Материал', matSelect), field('Операция', kindSelect), field('Количество', qtyInput), field('Объект', objSelect, 'Для выдачи обязателен; у прихода свяжет возможный расход с объектом')]),
+    h('div', { class:'grid3' }, [field('Цена закупки за единицу, ₽', priceInput, 'Участвует в средней себестоимости остатка'), field('Дата', inp(f, 'd', 'date')), field('Комментарий', inp(f, 'note'))]), available,
+    btn('plus', 'Записать операцию', '', function(){
+      var mt = byId(mats, f.mid), q = +f.qty, have = +bal[f.mid] || 0;
+      if (!mt) return toast('Выберите материал');
+      if (!isFinite(q) || q <= 0) return toast('Количество должно быть больше нуля');
+      if (!f.d) return toast('Укажите дату операции');
+      if (f.kind === 'out' && !f.oid) return toast('Выберите объект для выдачи');
+      if (f.kind === 'out' && q - have > 0.0000001) return toast('Нельзя выдать ' + num(q) + ' ' + (mt.unit || '') + ': доступно только ' + num(have) + ' ' + (mt.unit || ''));
+      var rec = { id:uid(), d:f.d, mid:f.mid, qty:q, kind:f.kind, oid:f.oid || '', price:f.kind === 'in' ? +f.price || 0 : 0, note:f.note || '' };
+      S.stock.push(rec);
+      if (f.kind === 'in' && +f.price > 0 && confirm('Записать расход на закупку ' + rub(f.price * q) + '?')){
+        var p = { id:uid(), d:f.d, kind:'out', cat:'Материалы', sum:Math.round(f.price * q), note:'Закупка: ' + mt.name, stockId:rec.id };
+        var target = f.oid && byId(S.objs, f.oid); if (target) target.pays.push(p); else S.gexp.push(p);
+      }
+      logA('Склад: ' + (f.kind === 'in' ? 'приход ' : 'выдача ') + num(q) + ' ' + (mt.unit || '') + ' — ' + mt.name);
+      save(); toast('Операция записана'); go('stock');
+    })
+  ]));
+  syncForm();
+
+  var bf = { q:'', scope:'active' }, balanceBox = h('div');
+  var bq = h('input', { type:'search', placeholder:'Найти материал…', 'aria-label':'Поиск материала на складе' });
+  var bs = h('select', { 'aria-label':'Фильтр остатков' }, [
+    h('option', { value:'active', text:'Остатки и минимумы' }), h('option', { value:'all', text:'Все материалы' }), h('option', { value:'low', text:'Требуют закупки' })
+  ]);
+  function drawBalances(){
+    summary = CRM.stockSummary(S.stock, mats);
+    var query = bf.q.trim();
+    var items = summary.items.filter(function(x){
+      if (bf.scope === 'all') return !query || CRM.hayMatch(x.material.name, query);
+      if (bf.scope === 'low' && !x.low && !x.negative) return false;
+      if (bf.scope === 'active' && !x.balance && !x.min) return false;
+      return !query || CRM.hayMatch(x.material.name, query);
+    });
+    var rows = items.map(function(x){
+      var minInput = inp(x.material, 'min', 'number', null, { min:'0', step:'any', style:'width:100px', 'aria-label':'Минимальный запас: ' + x.material.name });
+      return [h('div', {}, [h('b', { text:x.material.name }), x.material.missing ? h('small', { class:'d bad', text:'удалён из справочника' }) : null]), num(x.balance) + ' ' + (x.material.unit || ''), minInput, rub(x.cost), h('b', { text:rub(x.value) }), h('span', { class:'pill ' + (x.negative ? 'r' : x.low ? 'y' : 'g'), text:x.negative ? 'минус' : x.low ? 'заказать' : 'норма' })];
+    });
+    balanceBox.innerHTML = '';
+    balanceBox.appendChild(rows.length ? table(['Материал', 'Остаток', 'Минимум', 'Средняя закупка', 'Стоимость', 'Статус'], rows, [3, 4]) : empty(bf.scope === 'active' && !query ? 'Остатков пока нет. Выберите «Все материалы», чтобы заранее задать минимальные запасы.' : 'По этим условиям материалов нет.'));
+  }
+  bq.oninput = function(){ bf.q = bq.value; drawBalances(); };
+  bs.onchange = function(){ bf.scope = bs.value; drawBalances(); };
+  w.appendChild(card('Остатки и минимальные запасы', [h('div', { class:'row ops-filter' }, [bq, bs]), h('small', { class:'muted', text:'Средняя закупка считается по приходам с ценой. Минимум сохраняется прямо в строке; при его достижении материал попадёт в «Требуют внимания».' }), balanceBox]));
+  drawBalances();
+
+  var mf = { q:'', mid:'', kind:'' }, movementBox = h('div');
+  var mq = h('input', { type:'search', placeholder:'Материал, объект или комментарий…', 'aria-label':'Поиск по движению склада' });
+  var mm = h('select', { 'aria-label':'Материал в движении' }, [h('option', { value:'', text:'Все материалы' })].concat(mats.map(function(m){ return h('option', { value:m.id, text:m.name }); })));
+  var mk = h('select', { 'aria-label':'Тип движения' }, [h('option', { value:'', text:'Приход и выдача' }), h('option', { value:'in', text:'Только приход' }), h('option', { value:'out', text:'Только выдача' })]);
+  function drawMovements(){
+    var list = S.stock.slice().reverse().filter(function(m){
+      if (mf.mid && m.mid !== mf.mid) return false;
+      if (mf.kind && m.kind !== mf.kind) return false;
+      var mt = byId(mats, m.mid), o = byId(S.objs, m.oid);
+      return !mf.q.trim() || CRM.hayMatch([mt && mt.name, o && o.num, o && o.name, m.note].join(' '), mf.q);
+    });
+    var rows = list.slice(0, 300).map(function(m){
+      var mt = byId(mats, m.mid), o = byId(S.objs, m.oid);
+      var remove = h('button', { class:'x', text:'×', title:'Удалить операцию', 'aria-label':'Удалить операцию ' + (mt ? mt.name : ''), onclick:function(){
+        var next = S.stock.filter(function(x){ return x !== m; }), after = CRM.stockBalance(next)[m.mid] || 0;
+        if (after < -0.0000001) return toast('Нельзя удалить операцию: последующие выдачи приведут склад к отрицательному остатку');
+        if (!confirm('Удалить операцию склада? Финансовые записи, если они были созданы отдельно, останутся без изменений.')) return;
+        S.stock.splice(S.stock.indexOf(m), 1); logA('Склад: удалена операция — ' + (mt ? mt.name : m.mid)); save(); go('stock');
+      } });
+      return [fdate(m.d), mt ? mt.name : 'Материал недоступен', m.kind === 'in' ? 'приход' : 'выдача', h('span', { class:m.kind === 'in' ? 'ok' : 'bad', text:(m.kind === 'in' ? '+' : '−') + num(m.qty) + ' ' + (mt && mt.unit || '') }), o ? h('a', { href:'#', text:'№' + o.num, onclick:function(e){ e.preventDefault(); go('obj', o.id + '|mats'); } }) : '—', m.note || '', remove];
+    });
+    movementBox.innerHTML = '';
+    movementBox.appendChild(rows.length ? table(['Дата', 'Материал', 'Операция', 'Количество', 'Объект', 'Комментарий', ''], rows, []) : empty('Операций по этим условиям нет.'));
+    if (list.length > 300) movementBox.appendChild(h('small', { class:'muted', text:'Показаны последние 300 из ' + list.length + '. Полный список доступен в Excel.' }));
+  }
+  mq.oninput = function(){ mf.q = mq.value; drawMovements(); };
+  mm.onchange = function(){ mf.mid = mm.value; drawMovements(); };
+  mk.onchange = function(){ mf.kind = mk.value; drawMovements(); };
+  w.appendChild(card('Движение', [h('div', { class:'row ops-filter' }, [mq, mm, mk]), movementBox]));
+  drawMovements();
+};
+
+function opsMoneyLedger(w){
+  var u = uiGet(), f = { q:u.moneyLedgerQ || '', kind:u.moneyLedgerKind || '', per:u.moneyLedgerPer || 'all' }, listBox = h('div');
+  var q = h('input', { type:'search', value:f.q, placeholder:'Статья, комментарий, объект или сотрудник…', 'aria-label':'Поиск по журналу операций' });
+  var kind = h('select', { 'aria-label':'Тип финансовой операции' }, [h('option', { value:'', text:'Приход и расход' }), h('option', { value:'in', text:'Только приход' }), h('option', { value:'out', text:'Только расход' })]);
+  var per = h('select', { 'aria-label':'Период финансовых операций' }, [h('option', { value:'all', text:'За всё время' }), h('option', { value:'month', text:'Этот месяц' }), h('option', { value:'30', text:'Последние 30 дней' }), h('option', { value:'90', text:'Последние 90 дней' })]);
+  kind.value = f.kind; per.value = f.per;
+  function persist(){ uiSet('moneyLedgerQ', f.q); uiSet('moneyLedgerKind', f.kind); uiSet('moneyLedgerPer', f.per); }
+  function filtered(){
+    var from = f.per === 'month' ? today().slice(0, 7) + '-01' : /^\d+$/.test(f.per) ? CRM.addDays(today(), 1 - +f.per) : '';
+    return CRM.cashLedger(S.objs, S.gexp).filter(function(x){
+      if (from && x.d < from) return false;
+      if (f.kind && x.kind !== f.kind) return false;
+      return !f.q.trim() || CRM.hayMatch([x.cat, x.note, x.onum, x.oname, crewName(x.who)].join(' '), f.q);
+    });
+  }
+  function exportRows(L){
+    var rows = [['Дата', 'Тип', 'Статья', 'Объект', 'Сотрудник', 'Комментарий', 'Приход', 'Расход']];
+    L.slice().reverse().forEach(function(x){ rows.push([x.d, x.kind === 'in' ? 'Приход' : 'Расход', x.cat, x.oid ? '№' + x.onum + ' ' + x.oname : 'Общие операции компании', crewName(x.who) || '', x.note, x.kind === 'in' ? x.sum : '', x.kind === 'out' ? x.sum : '']); });
+    saveBook('operacii-' + today() + '.xlsx', [{ name:'Журнал операций', rows:rows, cols:[13, 12, 22, 36, 24, 42, 15, 15] }]);
+    logA('Финансы: выгружен журнал операций');
+  }
+  function draw(){
+    var L = filtered(), inc = L.reduce(function(a, x){ return a + (x.kind === 'in' ? x.sum : 0); }, 0), out = L.reduce(function(a, x){ return a + (x.kind === 'out' ? x.sum : 0); }, 0);
+    var rows = L.slice(0, 300).map(function(x){
+      var obj = x.oid ? h('a', { href:'#', text:'№' + x.onum + ' ' + x.oname, onclick:function(e){ e.preventDefault(); go('obj', x.oid + '|money'); } }) : h('span', { class:'muted', text:'Общие операции компании' });
+      return [fdate(x.d), obj, x.cat + (x.who ? ' · ' + crewName(x.who) : ''), x.note || '—', h('b', { class:x.kind === 'in' ? 'ok' : 'bad', text:(x.kind === 'in' ? '+' : '−') + rub(x.sum) })];
+    });
+    listBox.innerHTML = '';
+    listBox.appendChild(h('div', { class:'ops-ledger-summary', role:'status' }, [
+      h('span', {}, ['Найдено: ', h('b', { text:String(L.length) })]),
+      h('span', { class:'ok', text:'Приход ' + rub(inc) }),
+      h('span', { class:'bad', text:'Расход ' + rub(out) }),
+      h('span', {}, ['Итог: ', h('b', { text:rub(inc - out) })])
+    ]));
+    listBox.appendChild(rows.length ? table(['Дата', 'Объект', 'Статья', 'Комментарий', 'Сумма'], rows, [4]) : empty('Операций по этим условиям нет.'));
+    if (L.length > 300) listBox.appendChild(h('small', { class:'muted', text:'Показаны последние 300 из ' + L.length + '. В Excel выгружается вся текущая выборка.' }));
+  }
+  q.oninput = function(){ f.q = q.value; persist(); draw(); };
+  kind.onchange = function(){ f.kind = kind.value; persist(); draw(); };
+  per.onchange = function(){ f.per = per.value; persist(); draw(); };
+  var reset = btn('', 'Сбросить', 'lt xs', function(){ f.q = ''; f.kind = ''; f.per = 'all'; q.value = ''; kind.value = ''; per.value = 'all'; persist(); draw(); });
+  var excel = btn('xls', 'Выгрузить выборку', 'lt xs', function(){ exportRows(filtered()); });
+  w.appendChild(card(h('div', { class:'row' }, [h('h3', { text:'Журнал всех операций' }), h('span', { class:'sp' }), excel]), [
+    h('small', { class:'muted', text:'Приходы и расходы по всем объектам и общие операции компании. Здесь удобно сверить кассу без открытия каждой сметы.' }),
+    h('div', { class:'row ops-filter' }, [q, kind, per, reset]), listBox
+  ], 'ops-ledger'));
+  draw();
+}
+var opsMoneyBase = V.money;
+V.money = function(w){ opsMoneyBase.apply(this, arguments); opsMoneyLedger(w); };
+
+var opsPersonBase = V.person;
+V.person = function(w){
+  opsPersonBase.apply(this, arguments);
+  var accessLink = w.querySelector('[data-ops-access]');
+  if (accessLink) accessLink.onclick = function(e){ e.preventDefault(); go('access'); };
+};
+
+var opsAttnBase = attnItems;
+attnItems = function(){
+  var A = opsAttnBase();
+  if (can('stock')) CRM.stockSummary(S.stock || [], S.cat.mats || []).items.forEach(function(x){
+    if (!x.low || x.negative) return;
+    A.push({ sev:x.balance <= 0 ? 'r' : 'y', icon:'box', text:(x.balance <= 0 ? 'Закончился материал: ' : 'Минимальный остаток: ') + x.material.name + ' — доступно ' + num(x.balance) + ' ' + (x.material.unit || '') + ' при минимуме ' + num(x.min) + ' ' + (x.material.unit || ''), view:'stock', arg:null, grp:'stock' });
   });
-  ["const d=addDays(new Date(),i-2).toISOString().slice(0,10);","const d=new Date();d.setDate(1-d.getDay()+1);const k=d.toISOString().slice(0,10);","const d=new Date();d.setDate(d.getDate()+i);const k=d.toISOString().slice(0,10);","return Array.from({length:n},(_,i)=>{const d=addDays(new Date(),-i).toISOString().slice(0,10);","const d=new Date();d.setDate(d.getDate()+i);days.push(d.toISOString().slice(0,10));","const ds=t.toISOString().slice(0,10);","$('#evD').value=d.toISOString().slice(0,10);","V.chron=function(w){const t=new Date().toISOString().slice(0,10);","const t=new Date().toISOString().slice(0,10);","const m=uiGet('calMonth',new Date().toISOString().slice(0,7));const dt=new Date(m+'-01');","$('#calT').textContent=dt.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const first=new Date(dt);first.setDate(1-((dt.getDay()+6)%7));let html='<div class=\"cal\">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<div class=\"dow\">'+d+'</div>').join('');for(let i=0;i<42;i++){const d=new Date(first);d.setDate(first.getDate()+i);const ds=d.toISOString().slice(0,10);const ev=calEvents(ds);","uiSet('calMonth',new Date(new Date(m+'-01').setMonth(new Date(m+'-01').getMonth()+d)).toISOString().slice(0,7));","const td=new Date().toISOString().slice(0,10);const ym=td.slice(0,7);","V.salary=function(w){const m=uiGet('salMonth',new Date().toISOString().slice(0,7));","const m=uiGet('calMonth',new Date().toISOString().slice(0,7));const dt=new Date(m+'-01');const calHost=$('#calHost');","const today=()=>new Date().toISOString().slice(0,10);","const d=new Date(r.date);d.setDate(d.getDate()+1);addBlock({kind:'estimate',name:r.name,est:r.est,deduct:r.deduct,ts:Date.now(),date:d.toISOString().slice(0,10)});","const today=()=>new Date().toISOString().slice(0,10);","$('#reportDate').value=new Date().toISOString().slice(0,10);","const d=addDays(new Date(),i-2).toISOString().slice(0,10);","const d=new Date();d.setDate(1-d.getDay()+1);const k=d.toISOString().slice(0,10);","const d=new Date();d.setDate(d.getDate()+i);const k=d.toISOString().slice(0,10);","return Array.from({length:n},(_,i)=>{const d=addDays(new Date(),-i).toISOString().slice(0,10);","const d=new Date();d.setDate(d.getDate()+i);days.push(d.toISOString().slice(0,10));","const ds=t.toISOString().slice(0,10);","$('#evD').value=d.toISOString().slice(0,10);","V.chron=function(w){const t=new Date().toISOString().slice(0,10);","const t=new Date().toISOString().slice(0,10);"].forEach(function(find,index){window.DPRO_REPLACEMENTS.push({name:'местная календарная дата '+(index+1),find:find,replace:find.replace(/\.toISOString\(\)\.slice\(0,10\)/g,'.dproDate()'),count:1});});
-  ["const m=uiGet('calMonth',new Date().toISOString().slice(0,7));const dt=new Date(m+'-01');","uiSet('calMonth',new Date(new Date(m+'-01').setMonth(new Date(m+'-01').getMonth()+d)).toISOString().slice(0,7));","const today=()=>new Date().toISOString().slice(0,10);"].forEach(function(find,index){window.DPRO_REPLACEMENTS.push({name:'местный календарный месяц '+(index+1),find:find,replace:find.replace(/\.toISOString\(\)\.slice\(0,7\)/g,'.dproMonth()'),count:1});});
-  window.DPRO_REPLACEMENTS.push({name:'рабочий переход к правам роли',find:'<a href="#" onclick="return false">Изменить права роли</a>',replace:'<a href="#access" data-ops-access>Изменить права роли</a>',count:1});
-  window.DPRO_REPLACEMENTS.push({name:'цена приёмки материалов поставщика',find:"date:pd,mat:item.mat,kind:'in',qty:q,objId:o.id,note:'Приёмка поставки: '+d.supplier",replace:"date:pd,mat:item.mat,kind:'in',qty:q,price:+x.price||0,objId:o.id,note:'Приёмка поставки: '+d.supplier",count:1});
+  return A;
+};
+
+/* ================= запуск ================= */
+`.split('\n')
+  };
+  window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
+  window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
+    { name:'местные календарные даты', find:'.toISOString().slice(0, 10)', replace:'.dproDate()', count:30 },
+    { name:'местные календарные месяцы', find:'.toISOString().slice(0, 7)', replace:'.dproMonth()', count:3 },
+    { name:'рабочий переход к правам роли', find:'<a href="#" onclick="return false">Изменить права роли</a>', replace:'<a href="#access" data-ops-access>Изменить права роли</a>', count:1 },
+    { name:'себестоимость приёмки поставщика', find:"S.stock.push({ id:uid(), mid:x.mid, kind:'in', qty:+x.recv, d:today(), note:'Заказ №' + r.num });", replace:"S.stock.push({ id:uid(), mid:x.mid, kind:'in', qty:+x.recv, d:today(), price:+x.price || 0, note:'Заказ №' + r.num });", count:1 }
+  ]);
 })();
