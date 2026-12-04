@@ -105,9 +105,9 @@ test('операционный слой подключён до защищённ
   const ops = html.indexOf('operations-pro.js');
   const intake = html.indexOf('intake.js');
   assert.ok(ops > 0 && intake > ops);
-  assert.ok(html.includes('operations-pro.js?v=f7ops001'));
-  assert.ok(html.includes('app.js?v=f7ops001'));
-  assert.ok(html.includes('intake.js?v=f7ops001'));
+  assert.ok(html.includes('operations-pro.js?v=f8rel001'));
+  assert.ok(html.includes('app.js?v=f8rel001'));
+  assert.ok(html.includes('intake.js?v=f8rel001'));
 });
 
 test('собранный после операционных патчей JavaScript остаётся синтаксически валидным', () => {
@@ -138,6 +138,6 @@ test('операционные фильтры и сводки имеют моб�
 test('npm-команды запускают весь набор тестов и проверяют все JS-слои', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.strictEqual(pkg.scripts.test, 'node --test');
-  for (const file of ['app.js', 'crm.js', 'objects-pro.js', 'estimate-pro.js', 'operations-pro.js', 'intake.js', 'sw.js', 'polish.js'])
+  for (const file of ['app.js', 'crm.js', 'objects-pro.js', 'estimate-pro.js', 'operations-pro.js', 'readiness-pro.js', 'intake.js', 'sw.js', 'polish.js'])
     assert.ok(pkg.scripts.check.includes('node --check ' + file), file);
 });
