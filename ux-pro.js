@@ -41,6 +41,18 @@ function uxStageSum(o, C, s){ var base = Math.round(C.total * s.pct / 100), st =
   if (Math.abs(all - 100) > 0.001 || st.some(function(x){ return x !== s && !x.paid; })) return base;
   var paid = (o.pays || []).filter(function(p){ return p.kind === 'in' && /^Этап: /.test(p.note || ''); }).reduce(function(a, p){ return a + (+p.sum || 0); }, 0), rest = Math.round(C.total) - paid;
   return rest > 0 && Math.abs(rest - base) <= st.length ? rest : base; }
+/* ---------- выплаты мастерам разносятся по объектам, где они работали ---------- */
+function uxAlloc(c){ var L = [];
+  S.objs.forEach(function(o){ if (o.status === 'Отказ') return; var b = objCalc(o).byMaster[c.id]; var earned = b ? b.earned : 0; if (!(earned > 0)) return;
+    var paid = (o.pays || []).filter(function(p){ return p.kind === 'out' && p.who === c.id; }).reduce(function(a, p){ return a + (+p.sum || 0); }, 0);
+    if (earned - paid > 0.5) L.push({ o:o, due:earned - paid }); });
+  return L.sort(function(a, b){ return (a.o.num || 0) - (b.o.num || 0); }); }
+function uxPaySplit(c, p){ var rest = +p.sum || 0, parts = [];
+  uxAlloc(c).forEach(function(x){ var s = Math.min(rest, Math.round(x.due)); if (s > 0){ x.o.pays.push(Object.assign({}, p, { id:uid(), sum:s })); rest -= s; parts.push('№' + x.o.num + ' — ' + rub(s)); } });
+  if (rest > 0){ S.gexp.push(Object.assign({}, p, { id:uid(), sum:rest })); parts.push('общие — ' + rub(rest)); }
+  toast('Выплата разнесена: ' + parts.join(', ')); }
+/* ---------- договор подписан на бумаге ---------- */
+function uxSigned(o){ if (!confirm('Отметить, что договор с клиентом подписан?')) return; o.contractSigned = today(); if (!o.contractAt) o.contractAt = today(); logA('№' + o.num + ': договор подписан'); try { uxDealFollow(o, 'Договор'); } catch(e){} save(); go('obj', o.id); }
 /* ---------- смета ↔ заявка: этап воронки двигается сам ---------- */
 function uxDealFollow(o, st){ var d = (S.deals || []).filter(function(x){ return x.oid === o.id; })[0]; if (!d) return;
   var P = pipeOf(d).stages.map(function(s){ return s.n; }), ci = P.indexOf(d.stage), ti = P.indexOf(st);
@@ -52,6 +64,21 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
   };
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
+    { name:'выплата: по умолчанию разносим по объектам', count:1,
+      find:"var f = { d:today(), sum:def ? Math.round(def) : '', note:'', oid:'' }, box = h('div', { class:'dlg' });",
+      replace:"var f = { d:today(), sum:def ? Math.round(def) : '', note:'', oid:(kind === 'pay' || kind === 'adv') && uxAlloc(c).length ? '__auto' : '' }, box = h('div', { class:'dlg' });" },
+    { name:'выплата: пункт «по объектам»', count:1,
+      find:"var objs = [['', kind === 'day' ? '—' : 'Общие (без объекта)']].concat(",
+      replace:"var objs = ((kind === 'pay' || kind === 'adv') && uxAlloc(c).length ? [['__auto', 'По объектам, где работал (разнесу сам)']] : []).concat([['', kind === 'day' ? '—' : 'Общие (без объекта)']]).concat(" },
+    { name:'выплата: запись по объектам', count:1,
+      find:"var o = f.oid ? byId(S.objs, f.oid) : null; if (o) o.pays.push(p); else S.gexp.push(p); }",
+      replace:"if (f.oid === '__auto') uxPaySplit(c, p); else { var o = f.oid ? byId(S.objs, f.oid) : null; if (o) o.pays.push(p); else S.gexp.push(p); } }" },
+    { name:'договор: подсказка уходит после подписания', count:1,
+      find:"if ((o.approved || o.contractAt || o.status === 'Утверждена') && !(o.cdocs || []).some(function(x){ return x.kind === 'contract'; }))",
+      replace:"if ((o.approved || o.contractAt || o.status === 'Утверждена') && !o.contractSigned && !(o.cdocs || []).some(function(x){ return x.kind === 'contract'; }))" },
+    { name:'договор: отметка «подписан на бумаге»', count:1,
+      find:"text:'оформить во вкладке «Документы»', onclick:function(){ go('obj', o.id + '|docs'); } })]), w.firstChild);",
+      replace:"text:'оформить во вкладке «Документы»', onclick:function(){ go('obj', o.id + '|docs'); } }), ' · ', h('button', { class:'linkb', style:'display:inline;margin:0', text:'уже подписан', onclick:function(){ uxSigned(o); } })]), w.firstChild);" },
     { name:'оплата этапа: последний этап без хвоста округления', count:1,
       find:"sum:Math.round(C.total * s.pct / 100), note:'Этап: ' + s.name }",
       replace:"sum:uxStageSum(o, C, s), note:'Этап: ' + s.name }" },
