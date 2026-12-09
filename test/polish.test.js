@@ -15,8 +15,8 @@ test('polish loads after the design system and CRM', () => {
 });
 
 test('all versioned CRM resources use one cache version', () => {
-  const versions = [...html.matchAll(/(?:src|href)="(?:app|crm|style|polish|objects-pro|estimate-pro|intake)\.(?:js|css)\?v=([a-z0-9]+)"/g)].map(m => m[1]);
-  assert.equal(versions.length, 8);
+  const versions = [...html.matchAll(/(?:src|href)="(?:app|crm|style|polish|objects-pro|estimate-pro|operations-pro|readiness-pro|materials-pro|smeta-ui|intake)\.(?:js|css)\?v=([a-z0-9]+)"/g)].map(m => m[1]);
+  assert.equal(versions.length, 12);
   assert.equal(new Set(versions).size, 1);
 });
 

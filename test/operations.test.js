@@ -138,6 +138,6 @@ test('операционные фильтры и сводки имеют моб�
 test('npm-команды запускают весь набор тестов и проверяют все JS-слои', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.strictEqual(pkg.scripts.test, 'node --test');
-  for (const file of ['app.js', 'crm.js', 'objects-pro.js', 'estimate-pro.js', 'operations-pro.js', 'intake.js', 'sw.js', 'polish.js'])
+  for (const file of ['app.js', 'crm.js', 'objects-pro.js', 'estimate-pro.js', 'operations-pro.js', 'readiness-pro.js', 'intake.js', 'sw.js', 'polish.js'])
     assert.ok(pkg.scripts.check.includes('node --check ' + file), file);
 });

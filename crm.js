@@ -94,6 +94,17 @@
     return d.mgr === meId || !!(o && mineO);
   }
 
+  /* Клиент доступен владельцу карточки или по уже видимой заявке/объекту.
+     Списки и прямые ссылки используют одно правило; legacy-карточки без связей не открываются всем менеджерам. */
+  function seeClient(l, meId, c, visibleDeals, visibleObjects){
+    if (!c) return false;
+    if (l === 'all' || l === true) return true;
+    if (l !== 'own') return false;
+    if (c.createdBy && c.createdBy === meId) return true;
+    return (visibleDeals || []).some(function(d){ return d && d.cid === c.id; }) ||
+      (visibleObjects || []).some(function(o){ return o && o.cid === c.id; });
+  }
+
   /* ---------- защита от дублей: существующий клиент по телефону/email (только поиск) ---------- */
   function findClientByContacts(clients, q){
     q = q || {};
@@ -298,6 +309,11 @@
     return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
   }
   function monthISO(d){ return dateISO(d).slice(0, 7); }
+  function isDateISO(d){
+    var s = String(d || '');
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) && dateISO(asLocalDate(s)) === s;
+  }
+  function positiveAmount(value){ var n = +value; return isFinite(n) && n > 0; }
   function addDays(d, n){ var x = asLocalDate(d); x.setDate(x.getDate() + (+n || 0)); return dateISO(x); }
   function shiftMonth(d, n){
     var x = asLocalDate(d); return monthISO(new Date(x.getFullYear(), x.getMonth() + (+n || 0), 1, 12));
@@ -365,12 +381,40 @@
     return rows.sort(function(a, b){ return String(b.d).localeCompare(String(a.d)) || b.seq - a.seq; });
   }
 
+  function plainObject(x){ return !!x && Object.prototype.toString.call(x) === '[object Object]' && !Array.isArray(x); }
+
+  /* Проверка резервной копии до замены живого состояния. Отсутствующие новые коллекции дополняются,
+     неверный тип обязательной структуры отклоняется, повреждённые элементы массивов не попадают в базу. */
+  function normalizeBackup(input){
+    if (!plainObject(input) || !plainObject(input.cat) || !Array.isArray(input.cat.works) || !Array.isArray(input.cat.mats))
+      return { ok:false, error:'В файле нет корректного справочника работ и материалов' };
+    var data;
+    try { data = JSON.parse(JSON.stringify(input)); } catch(e){ return { ok:false, error:'Не удалось прочитать структуру копии' }; }
+    var collections = ['clients', 'deals', 'objs', 'crew', 'stock', 'gexp', 'log', 'tasks', 'depts', 'mreq', 'suppliers', 'orders', 'ents', 'feed', 'days', 'adj'];
+    var skipped = 0;
+    function records(list){ return list.filter(function(x){ var ok = plainObject(x); if (!ok) skipped++; return ok; }); }
+    data.cat.works = records(data.cat.works);
+    data.cat.mats = records(data.cat.mats);
+    for (var i = 0; i < collections.length; i++){
+      var key = collections[i];
+      if (data[key] == null) data[key] = [];
+      else if (!Array.isArray(data[key])) return { ok:false, error:'Повреждена коллекция данных: ' + key };
+      else data[key] = records(data[key]);
+    }
+    ['co', 'set'].forEach(function(k){ if (data[k] == null) data[k] = {}; });
+    var objects = ['co', 'set', 'crm', 'tpl', 'perm', 'org', 'ib', 'packs'];
+    for (i = 0; i < objects.length; i++) if (data[objects[i]] != null && !plainObject(data[objects[i]]))
+      return { ok:false, error:'Повреждён блок настроек: ' + objects[i] };
+    if (data.positions != null && !Array.isArray(data.positions)) return { ok:false, error:'Повреждён список должностей' };
+    return { ok:true, data:data, skipped:skipped };
+  }
+
   return { digits:digits, phoneKey:phoneKey, normTxt:normTxt, clientHay:clientHay, clientMatch:clientMatch, searchClients:searchClients, hayMatch:hayMatch,
-    dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal,
+    dupGroups:dupGroups, attnDeals:attnDeals, clientSummary:clientSummary, clientFeed:clientFeed, seeDeal:seeDeal, seeClient:seeClient,
     findClientByContacts:findClientByContacts, orderSteps:orderSteps, attnOrders:attnOrders,
     ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
     estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
-    dateISO:dateISO, monthISO:monthISO, addDays:addDays, shiftMonth:shiftMonth,
-    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger,
+    dateISO:dateISO, monthISO:monthISO, isDateISO:isDateISO, positiveAmount:positiveAmount, addDays:addDays, shiftMonth:shiftMonth,
+    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup,
     materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2 };
 });
