@@ -344,6 +344,39 @@
   }
 
 
+  /* ---------- поиск работ в справочнике ----------
+     Понимает окончания («ламинат» = «ламината»), порядок слов не важен.
+     Выше: совпадение в начале слова и в начале названия, частые у компании работы, короткие названия. */
+  function stemRu(t){ t = String(t || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]/g, '');
+    if (t.length >= 7) return t.slice(0, t.length - 2);
+    for (var k = 0; k < 2 && t.length > 3 && /[аеиоуыэюяьй]$/.test(t); k++) t = t.slice(0, -1);
+    return t; }
+  var PLACES = ['лодж', 'балкон', 'санузл', 'ванн', 'туалет', 'кухн', 'душ', 'фасад', 'лестниц', 'гараж'];
+  var VERB_UP = /^(укладка|монтаж|установка|поклейка|устройство|окраска|шпаклевание|штукатурка|грунтование|прокладка|сборка)/, VERB_DOWN = /^(демонтаж|снятие|замена|ремонт|очистка|мойка|слив|разборка|вывоз|локальн)/;
+  function rankWorks(query, works, pop, limit, ctx, soft){
+    var q = String(query || '').toLowerCase().replace(/ё/g, 'е').trim(); if (!q) return [];
+    var stems = q.split(/[\s,.;:()\-\/]+/).filter(Boolean).map(stemRu).filter(Boolean); if (!stems.length) return [];
+    pop = pop || {}; var out = [], cx = (q + ' ' + String(ctx || '')).toLowerCase().replace(/ё/g, 'е');
+    var away = PLACES.filter(function(p){ return cx.indexOf(p) < 0; });
+    (works || []).forEach(function(w){
+      var name = String(w.name || '').toLowerCase().replace(/ё/g, 'е'), sec = String(w.sec || '').toLowerCase().replace(/ё/g, 'е'), score = 0;
+      if (name === q){ out.push({ w:w, s:-1e6 }); return; }
+      for (var i = 0; i < stems.length; i++){
+        var st = stems[i], at = name.indexOf(st);
+        if (at < 0){ if (sec.indexOf(st) > -1){ score += 40; continue; } if (soft){ score += 15; continue; } return; }
+        var wordStart = at === 0 || /[^a-zа-я0-9]/.test(name.charAt(at - 1));
+        score += (wordStart ? 0 : 25) + Math.min(at, 60) * 0.3;
+      }
+      if (name.indexOf(q) === 0) score -= 30;
+      if (VERB_UP.test(name)) score -= 8; else if (VERB_DOWN.test(name) && !VERB_DOWN.test(q)) score += 10;
+      for (var j = 0; j < away.length; j++) if (name.indexOf(away[j]) > -1){ score += 35; break; }
+      score += name.length * 0.08 - Math.min(+pop[w.id] || 0, 30) * 3;
+      out.push({ w:w, s:score });
+    });
+    out.sort(function(a, b){ return a.s - b.s || String(a.w.name).length - String(b.w.name).length; });
+    return out.slice(0, limit || 8).map(function(x){ return x.w; });
+  }
+
   function stockBalance(movements){
     var out = {};
     (movements || []).forEach(function(m){ out[m.mid] = (out[m.mid] || 0) + (m.kind === 'in' ? 1 : -1) * (+m.qty || 0); });
@@ -416,5 +449,6 @@
     estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
     dateISO:dateISO, monthISO:monthISO, isDateISO:isDateISO, positiveAmount:positiveAmount, addDays:addDays, shiftMonth:shiftMonth,
     stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup,
-    materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2 };
+    materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2,
+    rankWorks:rankWorks, stemRu:stemRu };
 });

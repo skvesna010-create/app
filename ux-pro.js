@@ -21,11 +21,43 @@ function uxDeal(){ var v = document.getElementById('view'); if (!v) return;
 }
 var _goUx = go; go = function(v, a){ _goUx(v, a); try { if (v === 'deal') uxDeal(); } catch(e){ console.warn('ux', e); } };
 window.addEventListener('resize', function(){ if (view === 'deal') try { uxDeal(); } catch(e){} });
+/* ---------- ставки мастерам: % от цены клиенту ---------- */
+function uxRatesCard(w){
+  var secs = Object.keys(S.cat.works.reduce(function(a, x){ a[x.sec] = 1; return a; }, {})), total = S.cat.works.length, zero = S.cat.works.filter(function(x){ return !(+x.mprice > 0); }).length;
+  var f = { pct:'', sec:'', only:true, objs:true };
+  var only = h('input', { type:'checkbox', checked:true }), objs = h('input', { type:'checkbox', checked:true }); only.onchange = function(){ f.only = only.checked; }; objs.onchange = function(){ f.objs = objs.checked; };
+  w.appendChild(card('Ставки мастерам от цены', [
+    h('div', { class:zero ? 'hint y' : 'hint g', text:zero ? 'Без ставки мастеру: ' + zero + ' из ' + total + ' работ. Пока ставки нет, зарплата по смете считается 0 ₽ и прибыль завышена.' : 'Ставки мастерам заданы у всех работ.' }),
+    h('div', { class:'grid4' }, [field('Мастеру, % от цены клиенту', inp(f, 'pct', 'number', null, { placeholder:'например 50', min:'1', max:'100' })), field('Раздел', sel(f, 'sec', [['', 'Все разделы']].concat(secs.map(function(x){ return [x, x]; }))))]),
+    h('label', { class:'chk' }, [only, 'Только где ставки нет (свои ставки не трогать)']),
+    h('label', { class:'chk' }, [objs, 'Подставить и в открытые сметы, где ставка 0']),
+    btn('', 'Проставить ставки', '', function(){ var p = +f.pct; if (!(p > 0 && p <= 100)) return toast('Укажите процент от 1 до 100');
+      var n = 0, byId0 = {}; S.cat.works.forEach(function(x){ if (f.sec && x.sec !== f.sec) return; if (f.only && +x.mprice > 0) return; x.mprice = Math.round((+x.price || 0) * p / 100); byId0[x.id] = x; n++; });
+      var nl = 0; if (f.objs) S.objs.forEach(function(o){ if (o.status === 'Сдан' || o.status === 'Отказ') return; (o.rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){ var c = byId0[l.wid]; if (c && !(+l.mprice > 0)){ l.mprice = c.mprice; nl++; } }); }); });
+      logA('Справочник: ставки мастерам ' + p + '% от цены (' + n + ' работ' + (nl ? ', в сметах строк: ' + nl : '') + ')'); save(); toast('Ставки проставлены: ' + n + ' работ' + (nl ? ', в сметах — ' + nl + ' строк' : '')); go('cat', 'bulk'); })]));
+}
+/* последний этап добирает копейки округления, чтобы долг не оставался «1 ₽» */
+function uxStageSum(o, C, s){ var base = Math.round(C.total * s.pct / 100), st = o.stages || [], all = st.reduce(function(a, x){ return a + (+x.pct || 0); }, 0);
+  if (Math.abs(all - 100) > 0.001 || st.some(function(x){ return x !== s && !x.paid; })) return base;
+  var paid = (o.pays || []).filter(function(p){ return p.kind === 'in' && /^Этап: /.test(p.note || ''); }).reduce(function(a, p){ return a + (+p.sum || 0); }, 0), rest = Math.round(C.total) - paid;
+  return rest > 0 && Math.abs(rest - base) <= st.length ? rest : base; }
+/* ---------- смета ↔ заявка: этап воронки двигается сам ---------- */
+function uxDealFollow(o, st){ var d = (S.deals || []).filter(function(x){ return x.oid === o.id; })[0]; if (!d) return;
+  var P = pipeOf(d).stages.map(function(s){ return s.n; }), ci = P.indexOf(d.stage), ti = P.indexOf(st);
+  if (ti < 0 || ci >= ti || d.stage === 'Отказ' || d.stage === 'Договор') return; setStage(d, st, 'по смете №' + o.num); }
+var _apprUx = approve; approve = function(o, by, code){ var r = _apprUx.apply(this, arguments); try { uxDealFollow(o, 'Подписание договора'); } catch(e){} return r; };
+var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, arguments); try { uxDealFollow(o, 'Смета отправлена'); } catch(e){} return r; };
 /* ================= запуск ================= */
 `.split('\n')
   };
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
+    { name:'оплата этапа: последний этап без хвоста округления', count:1,
+      find:"sum:Math.round(C.total * s.pct / 100), note:'Этап: ' + s.name }",
+      replace:"sum:uxStageSum(o, C, s), note:'Этап: ' + s.name }" },
+    { name:'справочник: ставки мастерам от цены', count:1,
+      find:"logA('Справочник: ' + f.what + ' ' + f.pct + '%'); save(); toast('Изменено позиций: ' + n); })]));",
+      replace:"logA('Справочник: ' + f.what + ' ' + f.pct + '%'); save(); toast('Изменено позиций: ' + n); })])); uxRatesCard(w);" },
     { name:'главная: понятная подпись прибыли за месяц', count:1,
       find:"kpi(rub(mIn - mOut), 'денежная прибыль за месяц: приход ' + rub(mIn) + ' − расход ' + rub(mOut), mIn - mOut >= 0 ? 'g' : 'r')",
       replace:"kpi(rub(mIn - mOut), 'итог месяца: пришло ' + rub(mIn) + ', ушло ' + rub(mOut), mIn - mOut >= 0 ? 'g' : 'r')" },

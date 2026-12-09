@@ -18,7 +18,7 @@ function smPayWarn(o, box){ if (!box) return; var C = objCalc(o), n = C.noPay ||
   box.appendChild(h('div', { class:'row' }, [
     fromCat ? btn('', 'Подставить ставки из справочника (' + fromCat + ')', 'lt xs', function(){ var k = 0; (o.rooms || []).forEach(function(r){ (r.lines || []).forEach(function(ln){ var c = workCat(ln.wid); if (!ln.ty && c && +c.mprice > 0 && !(+ln.mprice > 0)){ ln.mprice = c.mprice; k++; } }); }); logA('№' + o.num + ': ставки мастеров из справочника'); save(); toast('Ставки подставлены: ' + k); go('obj', o.id); }) : null,
     noWho ? btn('', 'Расставить мастеров', 'lt xs', function(){ if (!S.crew.length) return toast('Сначала добавьте сотрудников'); var k = autoAssign(o); save(); toast(k ? 'Назначено работ: ' + k : 'Нет подходящих мастеров — назначьте вручную'); go('obj', o.id); }) : null,
-    !fromCat && noRate ? btn('', 'Указать ставки в справочнике', 'lt xs', function(){ go('cat'); }) : null].filter(Boolean))); }
+    !fromCat && noRate ? btn('', 'Задать ставки мастерам', 'lt xs', function(){ go('cat', 'bulk'); }) : null].filter(Boolean))); }
 /* одна строка инструментов над сметой */
 function smTidy(w){ w = w || document.getElementById('view'); if (!w) return;
   var fs = w.querySelector('.smfind'), eb = w.querySelector('.estbar'), sb = w.querySelector('.smbar');
@@ -70,6 +70,15 @@ var _goSm = go; go = function(v, a){ _goSm(v, a); if (v === 'obj') smTidy(); };
   };
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
+    { name:'поиск работ: умная сортировка (окончания, помещение, частые работы)', count:1,
+      find:"function smFind(q, ex){",
+      replace:"function smFind(q, ex, ctx){ var R0 = smFind0(q, ex), qq = smNorm(q).trim(); if (!qq || !R0.length) return R0; if (R0[0].code && smNorm(R0[0].code) === qq) return R0; return CRM.rankWorks(q, R0, S.set.wUse || {}, 50, ctx, true); }\nfunction smFind0(q, ex){" },
+    { name:'поиск работ: больше кандидатов для сортировки', count:1,
+      find:"return out.sort(function(a, b){ return b[0] - a[0]; }).slice(0, 50).map(function(x){ return x[1]; }); }",
+      replace:"return out.sort(function(a, b){ return b[0] - a[0]; }).slice(0, 600).map(function(x){ return x[1]; }); }" },
+    { name:'поиск работ: учитываем помещение', count:1,
+      find:"res = smFind(q, has);",
+      replace:"res = smFind(q, has, r && r.name);" },
     { name:'смета: считаем работы без зарплаты', count:1,
       find:"      if (ln.id) C.lq[ln.id] = (C.lq[ln.id] || 0) + q; });",
       replace:"      if (ln.id) C.lq[ln.id] = (C.lq[ln.id] || 0) + q; if (!ln.ty && q > 0 && (+ln.price || 0) > 0 && !(m > 0)) C.noPay = (C.noPay || 0) + 1; });" },
