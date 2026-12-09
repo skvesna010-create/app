@@ -53,6 +53,18 @@ function uxPaySplit(c, p){ var rest = +p.sum || 0, parts = [];
   toast('Выплата разнесена: ' + parts.join(', ')); }
 /* ---------- договор подписан на бумаге ---------- */
 function uxSigned(o){ if (!confirm('Отметить, что договор с клиентом подписан?')) return; o.contractSigned = today(); if (!o.contractAt) o.contractAt = today(); logA('№' + o.num + ': договор подписан'); try { uxDealFollow(o, 'Договор'); } catch(e){} save(); go('obj', o.id); }
+/* ---------- лента команды: вложения из галереи уходят на сервер, их видят все ---------- */
+var _fAddUx = fAddMedia;
+fAddMedia = function(list, files, done){ if (!SRV.on()) return _fAddUx(list, files, done);
+  var arr = [].slice.call(files || []); if (!arr.length) return done(); var n = 0; function fin(){ if (++n === arr.length) done(); }
+  arr.forEach(function(f){ var id = 'f' + uid(), at = new Date().toISOString(), isV = /^video\\//.test(f.type) || /\\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || '');
+    if (isV){ if (f.size > 300 * 1048576){ toast('Видео больше 300 МБ — снимите короче'); return fin(); }
+      var mv = { id:id, k:'v', up:1, at:at, by:fMe(), mt:f.type || 'video/mp4' }; list.push(mv); fin();
+      mediaUp(id, f, ((f.name || '').split('.').pop() || 'mp4').toLowerCase().slice(0, 5), mv).then(function(ok){ if (ok){ mv.srv = 1; save(); } else toast('Видео не загрузилось — нажмите на него, чтобы повторить'); }); return; }
+    Promise.all([shrink(f, 1920, 0.85), shrink(f, 360, 0.7)]).then(function(r){
+      return idbPut('ph', { id:id, full:r[0], th:r[1], at:at }).then(function(){ var mp = { id:id, k:'p', up:1, at:at, by:fMe() }; list.push(mp); fin();
+        return fetch(r[0]).then(function(x){ return x.blob(); }).then(function(b){ return mediaUp(id, b, 'jpg', mp); }).then(function(ok){ if (ok){ mp.srv = 1; save(); } }); }); },
+      function(){ toast('Не удалось открыть «' + (f.name || 'файл') + '». Если это HEIC — выберите в галерее «Самый совместимый» формат или отправьте как JPG'); fin(); }); }); };
 /* ---------- смета ↔ заявка: этап воронки двигается сам ---------- */
 function uxDealFollow(o, st){ var d = (S.deals || []).filter(function(x){ return x.oid === o.id; })[0]; if (!d) return;
   var P = pipeOf(d).stages.map(function(s){ return s.n; }), ci = P.indexOf(d.stage), ti = P.indexOf(st);
@@ -64,6 +76,15 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
   };
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
+    { name:'лента: загруженные на сервер вложения показываются как снятые камерой', count:1,
+      find:"if (!(media || []).some(function(m){ return m.cam; })) return f.apply(this, arguments);",
+      replace:"if (!(media || []).some(function(m){ return m.cam || m.up; })) return f.apply(this, arguments);" },
+    { name:'лента: ячейка для загруженных вложений', count:1,
+      find:"media.forEach(function(m){ if (!m.cam){ var one = f([m], big);",
+      replace:"media.forEach(function(m){ if (!m.cam && !m.up){ var one = f([m], big);" },
+    { name:'лента: миниатюра с сервера, если на этом телефоне её нет', count:1,
+      find:"idbGet('ph', m.id).then(function(r){ if (r) im.src = big ? (r.full || r.th) : r.th; });",
+      replace:"idbGet('ph', m.id).then(function(r){ if (r) im.src = big ? (r.full || r.th) : r.th; else if (m.srv && m.k !== 'v') im.src = mediaUrl(m.id); });" },
     { name:'выплата: по умолчанию разносим по объектам', count:1,
       find:"var f = { d:today(), sum:def ? Math.round(def) : '', note:'', oid:'' }, box = h('div', { class:'dlg' });",
       replace:"var f = { d:today(), sum:def ? Math.round(def) : '', note:'', oid:(kind === 'pay' || kind === 'adv') && uxAlloc(c).length ? '__auto' : '' }, box = h('div', { class:'dlg' });" },
