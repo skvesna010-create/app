@@ -406,3 +406,20 @@ textarea{resize:vertical}
 .lns:not(.tbl) .ln:not(.mrow):not(.open) .ln-top>.x{display:none}
 .lns:not(.tbl) .ln:not(.mrow):not(.open){padding-bottom:8px}
 
+
+/* ---------- карточка заявки: путь клиента свёрнут, без дублей ---------- */
+.ux-dup{display:none!important}
+.mpath-d{background:#fff;border:1px solid var(--line);border-radius:8px}
+.mpath-d>summary{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:11px 14px;cursor:pointer;list-style:none;font-size:13.5px}
+.mpath-d>summary::-webkit-details-marker{display:none}
+.mpath-d>summary::after{content:'▾';margin-left:auto;color:var(--muted);transition:transform .15s}
+.mpath-d[open]>summary::after{transform:rotate(180deg)}
+.mpath-d>summary .mpd-v{font-weight:600}
+.mpath-d>summary .mpd-n{color:var(--g);font-weight:600}
+.mpath-d>summary .mpd-c{color:var(--muted);font-size:12px}
+.mpath-d>.mpath{border:0;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+
+/* ---------- воронка: редкие фильтры под кнопку «Фильтры» и на компьютере ---------- */
+.crmbar.mfil .ftog{display:inline-flex;flex:none;min-height:38px}
+.crmbar.mfil:not(.fo)>select:not(.pipe){display:none}
+.crmbar.mfil input[type=search]{flex:1 1 260px;min-width:0}
