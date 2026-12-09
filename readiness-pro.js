@@ -53,8 +53,9 @@ if (!readinessState || !readinessState.ok) S = fresh(); else S = readinessState.
   } catch(e){ toast('Мало места в браузере: удалите фото или сделайте копию и очистите старые объекты'); return false; }
 }
 function save(){ clearTimeout(saveT); saveT = setTimeout(flushSave, 250); if (typeof cabAuto === "function") cabAuto(); }
-window.addEventListener('pagehide', flushSave);
-document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') flushSave(); });`,
+/* дописываем только несохранённое: иначе закрытие старой вкладки затёрло бы свежие правки из другой */
+window.addEventListener('pagehide', function(){ if (saveT) flushSave(); });
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden' && saveT) flushSave(); });`,
       count:1
     },
     {

@@ -152,7 +152,8 @@ test('атомарный импорт записывает проверенны�
 test('отложенное сохранение сбрасывается при pagehide и скрытии страницы', () => {
   const window = loadLayers(['readiness-pro.js']);
   const rule = window.DPRO_REPLACEMENTS.find(r => r.name === 'синхронное сохранение последнего ввода');
-  assert.ok(rule.replace.includes("window.addEventListener('pagehide', flushSave)"));
+  assert.ok(rule.replace.includes("window.addEventListener('pagehide', function(){ if (saveT) flushSave(); })"));
+  assert.ok(rule.replace.includes("document.visibilityState === 'hidden' && saveT"), 'без несохранённых правок вкладка ничего не перезаписывает');
   assert.ok(rule.replace.includes("document.addEventListener('visibilitychange'"));
   assert.ok(rule.replace.includes('saveT = setTimeout(flushSave, 250)'));
 });
