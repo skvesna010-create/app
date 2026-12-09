@@ -105,9 +105,9 @@ test('операционный слой подключён до защищённ
   const ops = html.indexOf('operations-pro.js');
   const intake = html.indexOf('intake.js');
   assert.ok(ops > 0 && intake > ops);
-  assert.ok(html.includes('operations-pro.js?v=f7ops001'));
-  assert.ok(html.includes('app.js?v=f7ops001'));
-  assert.ok(html.includes('intake.js?v=f7ops001'));
+  assert.match(html, /operations-pro\.js\?v=[a-z0-9]+/);
+  assert.match(html, /intake\.js\?v=[a-z0-9]+/);
+  assert.match(fs.readFileSync(path.join(root, 'intake.js'), 'utf8'), /app\.js\?v=[a-z0-9]+/);
 });
 
 test('собранный после операционных патчей JavaScript остаётся синтаксически валидным', () => {

@@ -326,3 +326,39 @@ textarea{resize:vertical}
   .ops-ledger-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
   .ops-ledger-summary>span{min-width:0}
 }
+
+/* ---------- материалы сметы: явные строки и подбор ---------- */
+.lns .mrow .mq{display:flex!important;align-items:center;justify-content:flex-end;gap:6px}
+.lns .mrow .mq .qi{width:64px;height:26px;padding:2px 6px;font-size:12.5px;text-align:right;border:1px solid #E2DDF0;background:#fff;border-radius:4px}
+.lns .mrow .mq .qi.auto{color:#6B5BA8;background:#F6F3FC}
+.lns .mrow .mq small{min-width:34px;text-align:left;white-space:nowrap;color:#8A84A0;font-size:11.5px}
+.lns .mrow .mx{width:22px;height:22px;border:1px solid #E5E3EA;background:#fff;border-radius:4px;color:#8A84A0;cursor:pointer;line-height:1;font-size:14px}
+.lns .mrow .mx:hover{color:#C0392B;border-color:#E8B4AE}
+.lns:not(.tbl) .mrow{display:flex;align-items:center;gap:10px;padding:6px 10px;font-size:12.5px;color:#5B5470;background:#FCFBFE;border-top:1px dashed #ECE8F4}
+.lns:not(.tbl) .mrow .ln-top{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.lns:not(.tbl) .mrow .ln-f{display:flex;align-items:center;gap:10px}
+.lns:not(.tbl) .mrow .lf.p,.lns:not(.tbl) .mrow .lf.z,.lns:not(.tbl) .mrow .lf.d{display:none}
+.mtab td:nth-child(4){white-space:nowrap}
+.mtab td:nth-child(3) .qi{width:84px;text-align:right}
+.mtab td:nth-child(3) .qi.auto{color:#6B5BA8;background:#F6F3FC}
+.mpick{display:flex;flex-direction:column;gap:12px;max-height:52vh;overflow:auto}
+.mpg{border:1px solid #E3E6E9;border-radius:4px}
+.mph{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;background:#F6F7F8;border-bottom:1px solid #E3E6E9}
+.mph small{color:#6B7177;white-space:nowrap}
+.mpi{display:grid;grid-template-columns:20px minmax(0,1fr) auto 96px;gap:10px;align-items:center;padding:8px 12px;cursor:pointer;border-top:1px solid #F0F1F2}
+.mpi:first-of-type{border-top:0}
+.mpi:hover{background:#FAFBFB}
+.mpq,.mps{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mps{font-weight:600}
+.mpo{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid #E3E6E9}
+.mpr{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px}
+.mpqq{display:flex;align-items:center;gap:6px}
+.mpqq input{width:100%}
+@media (max-width:600px){.mpr{grid-template-columns:1fr}.mpi{grid-template-columns:20px minmax(0,1fr) auto}.mps{display:none}}
+.lns .mrow .lf.mq{flex-wrap:nowrap}
+.lns.tbl .mrow .mq .qi,.lns .mrow .mq .qi{width:64px!important;min-width:0;flex:0 0 64px}
+.lns:not(.tbl) .mrow .lno{display:none}
+.lns:not(.tbl) .mrow .tyb{flex:0 0 auto;width:18px;height:18px;display:inline-grid;place-items:center;border-radius:3px;font-size:10.5px}
+.lns:not(.tbl) .mrow .mnm{min-width:0}
+.lns .mrow .lf.mq{flex-direction:row!important}
+.lns .mrow .mq .qi{height:26px!important;flex:0 0 64px}

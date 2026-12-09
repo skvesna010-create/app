@@ -303,6 +303,31 @@
     var x = asLocalDate(d); return monthISO(new Date(x.getFullYear(), x.getMonth() + (+n || 0), 1, 12));
   }
 
+  /* ---------- материалы сметы ----------
+     Материалы в смету попадают только явно: вручную или подбором по нормам расхода работы.
+     Строка материала: { id, mid (материал справочника), q (количество), lid (строка работы или '') }. */
+  function roundUp2(n){ return Math.ceil((+n || 0) * 100 - 1e-9) / 100; }
+  function materialSuggestions(workQty, norms, taken){
+    var have = {}; (taken || []).forEach(function(m){ have[m] = true; });
+    return (norms || []).filter(function(n){ return n && n[0] && +n[1] > 0 && !have[n[0]]; })
+      .map(function(n){ return { mid:n[0], k:+n[1], q:roundUp2((+workQty || 0) * +n[1]) }; })
+      .filter(function(x){ return x.q > 0; });
+  }
+  /* количество строки материала: по норме от объёма своей работы (k) или вручную (q);
+     материал, привязанный к удалённой работе, не считается */
+  function materialQty(m, lineQty){
+    if (!m) return 0; var lq = lineQty || {};
+    if (m.lid){ if (!Object.prototype.hasOwnProperty.call(lq, m.lid)) return 0; if (m.k != null && m.k !== '') return (+lq[m.lid] || 0) * (+m.k || 0); }
+    return +m.q || 0;
+  }
+  function materialTotals(lines, lineQty){
+    var t = {};
+    (lines || []).forEach(function(m){ if (!m || !m.mid) return; var q = materialQty(m, lineQty); if (!(q > 0)) return; t[m.mid] = (t[m.mid] || 0) + q; });
+    Object.keys(t).forEach(function(k){ t[k] = roundUp2(t[k]); });
+    return t;
+  }
+
+
   function stockBalance(movements){
     var out = {};
     (movements || []).forEach(function(m){ out[m.mid] = (out[m.mid] || 0) + (m.kind === 'in' ? 1 : -1) * (+m.qty || 0); });
@@ -346,5 +371,6 @@
     ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
     estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
     dateISO:dateISO, monthISO:monthISO, addDays:addDays, shiftMonth:shiftMonth,
-    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger };
+    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger,
+    materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2 };
 });
