@@ -77,6 +77,39 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
     {
+      name:'образец договора без данных клиента и без реквизитов, с логотипом',
+      find:'/* шапка объекта: на телефоне свёрнута в одну строку */',
+      replace:`/* ---------- образец договора («рыба»): наш текст договора и логотип, без данных клиента, сумм, дат и реквизитов ---------- */
+var SAMPLE_REQ = ['inn', 'kpp', 'ogrn', 'dir', 'pass', 'passBy', 'reg', 'addr', 'jaddr', 'bank', 'bik', 'rs', 'ks', 'acc', 'corr', 'okpo', 'okved', 'sign', 'stamp'];
+function sampleContract(how){
+  var keepCo = S.co, keepEnts = S.ents, keepDef = S.set.defEnt, keepRub = rub, keepMoney = money, keepNum = num, keepCO = CO, res = null;
+  function clean(x){ var c = Object.assign({}, x || {}); SAMPLE_REQ.forEach(function(k){ delete c[k]; }); return c; }
+  try {
+    var base = entCo(null); S.co = clean(Object.assign({}, keepCo, { full:base.full || keepCo.full || keepCo.name, logo:base.logo || keepCo.logo, kind:base.kind || keepCo.kind })); S.ents = (keepEnts || []).map(clean);
+    rub = function(n){ return +n ? keepRub(n) : '____________ ₽'; }; money = function(n){ return +n ? keepMoney(n) : '____________ ₽ (________________________________)'; }; num = function(n, d){ return +n ? keepNum(n, d) : '________'; };
+    var cl = { id:'__sample', name:'', kind:'fl' }, o = { id:'__sample', num:'', name:'', addr:'', cid:'__sample', status:'Договор', rooms:[], stages:(D && D.stages ? D.stages.map(function(s, i){ return { id:'s' + i, name:s[0], pct:s[1] }; }) : [{ id:'s1', name:'Черновые работы', pct:40 }, { id:'s2', name:'Чистовые работы', pct:40 }, { id:'s3', name:'Сдача объекта', pct:20 }]).map(function(x){ return Object.assign({}, x, { plan:'', done:false, paid:false }); }), pays:[], contract:{ num:'____', date:'' }, start:'', end:'', disc:0, matV:2, matLines:[] };
+    S.clients.push(cl);
+    try { entCo(o); var body = contractHtml(o); docSink = function(t, html){ res = html; return html; }; docOpen('Образец договора подряда', body, 'obrazec-dogovora'); }
+    finally { S.clients.splice(S.clients.indexOf(cl), 1); }
+  } finally { S.co = keepCo; S.ents = keepEnts; S.set.defEnt = keepDef; rub = keepRub; money = keepMoney; num = keepNum; CO = keepCO; docSink = null; }
+  if (!res) return toast('Не получилось собрать образец');
+  res = res.replace(/<b>\\s*<\\/b>/g, '<span class="bl" style="min-width:220px"></span>');
+  res = res.replace(/(<div class="bar">)/, '$1<span style="background:#fff7ed;color:#9a3412;border-radius:6px;padding:4px 8px;margin-right:8px">Образец — без данных клиента</span>').replace('<title>', '<title>Образец — ');
+  var stamp = '<div style="margin:0 0 14px;padding:8px 12px;border:1px dashed #bbb;border-radius:6px;font-size:12px;color:#555">ОБРАЗЕЦ для ознакомления. Данные заказчика, адрес, сроки, цена и реквизиты заполняются при заключении договора.</div>';
+  res = res.replace(/(<div class="page">[\\s\\S]*?<\\/div><\\/div>)/, '$1' + stamp);
+  logA('Документ: образец договора');
+  if (how === 'file'){ download('Образец_договора_' + String(S.co.name || 'Домилия').replace(/[^0-9A-Za-zА-Яа-яЁё]+/g, '_') + '.html', res, 'text/html;charset=utf-8'); toast('Образец скачан — откройте и нажмите «Печать / PDF», чтобы сохранить PDF'); return; }
+  var url = URL.createObjectURL(new Blob([res], { type:'text/html;charset=utf-8' })), wnd = window.open(url, '_blank');
+  if (!wnd){ download('Образец_договора.html', res, 'text/html;charset=utf-8'); toast('Окно заблокировано — образец скачан файлом'); }
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); }
+function sampleBtns(){ return h('div', { class:'row smpl' }, [btn('file', 'Образец договора', 'lt xs', function(){ sampleContract(); }), btn('down', 'Скачать файлом', 'lt xs', function(){ sampleContract('file'); })]); }
+var uxDealSmpl = uxDeal; uxDeal = function(){ uxDealSmpl(); var v = $('#view'); if (!v || v.querySelector('.smplc')) return; var col = v.querySelector('.dlr') || v.querySelector('.dll'); if (!col) return;
+  col.insertBefore(card(null, [h('div', { class:'row' }, [h('b', { text:'Клиент просит договор?' }), h('span', { class:'sp' })]), h('small', { class:'muted', text:'Наш договор с логотипом, без данных клиента, цен и реквизитов — можно сразу отправить почитать.' }), sampleBtns()], 'smplc'), col.firstChild); };
+var vCompanySmpl = V.company; V.company = function(w, a){ vCompanySmpl(w, a); if ((a || 'main') !== 'ents') return; w.appendChild(card('Образец договора для клиентов', [h('small', { class:'muted', text:'Текст нашего договора с логотипом, но без данных клиента, адреса, сроков, цены и реквизитов. Отправляйте, когда просят «посмотреть договор».' }), sampleBtns()], 'smplc')); };
+/* шапка объекта: на телефоне свёрнута в одну строку */`,
+      count:1
+    },
+    {
       name:'фото в чате: при ошибке показываем причину и даём повторить',
       find:"h('img', { class:'tcimg', src:u, alt:'',",
       replace:"h('img', { class:'tcimg', src:u, alt:'', onerror:function(){ tcImgErr(this, x); },",
