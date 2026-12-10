@@ -447,3 +447,14 @@ textarea{resize:vertical}
 .ddsln.ob.tot>b:first-child{text-align:left}
 .agcard{padding:10px 14px}.agpick{gap:8px;align-items:center;flex-wrap:wrap}.agpick select{max-width:100%;min-width:0}
 .qu{display:none;font-style:normal;color:var(--muted,#6b7280);font-size:12px;margin-left:4px;white-space:nowrap}.tbl .qu{display:inline}
+.usel{width:auto;min-width:0;max-width:78px;padding:3px 18px 3px 6px;font-size:12px;height:28px;border-radius:6px;margin-left:4px;background-position:right 4px center}
+.qw{display:inline-flex;align-items:center;gap:2px}
+.cvw{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line,#e3e6e5);border-radius:8px;font-size:13px;cursor:pointer;white-space:nowrap;background:#fff}
+body.cview .ccost,body.cview .lf.w,body.cview .lf.z,body.cview .mrow .lf.w,body.cview .lnh .lf.w,body.cview .lnh .lf.z{display:none!important}
+body.cview .cvw{background:#e6f6f0;border-color:#00b47e}
+.cmtc textarea{width:100%;min-height:72px}
+body.cview .sms-r,body.cview .paywarn,body.cview .tot .sep,body.cview .tot .sep~div{display:none!important}
+.lns.tbl .lf.q{width:206px!important;flex:none}
+.lns.tbl .lf.q input{width:72px!important}
+.lns.tbl .usel{max-width:68px;width:68px;flex:none}
+.lns.tbl .qw{flex-wrap:nowrap}

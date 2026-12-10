@@ -77,9 +77,78 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
     {
+      name:'показ заказчику: в шапке помещения без зарплаты и маржи',
+      find:"labEl.textContent = showPay && s ? 'зарплата ' + rub(lb) + ' · маржа ' + Math.round((1 - lb / s) * 100) + '%' :",
+      replace:"labEl.textContent = showPay && s && !S.set.cview ? 'зарплата ' + rub(lb) + ' · маржа ' + Math.round((1 - lb / s) * 100) + '%' :",
+      count:1
+    },
+    {
+      name:'строка сметы: копировать в помещение, сохранить в справочник',
+      find:"h('option', { value:'cat', text:'Цена из справочника' }),",
+      replace:"h('option', { value:'cat', text:'Цена из справочника' }), h('option', { value:'copyto', text:'Копировать в помещение…' }), h('option', { value:'moveto', text:'Перенести в помещение…' }), h('option', { value:'tocat', text:ln.wid && workCat(ln.wid) ? 'Обновить цену в справочнике' : 'Сохранить в справочник' }),",
+      count:1
+    },
+    {
+      name:'строка сметы: обработка новых действий',
+      find:"menu.onchange = function(){ var a = menu.value; menu.value = ''; if (a === 'up' && li > 0){",
+      replace:"menu.onchange = function(){ var a = menu.value; menu.value = ''; if (a === 'copyto' || a === 'moveto' || a === 'tocat'){ lnAct(a, o, r, ln, after); return; } if (a === 'up' && li > 0){",
+      count:1
+    },
+    {
+      name:'комментарий для заказчика в смете клиенту',
+      find:"'<div class=\"note\">' + esc(co.note) + ' Гарантия на работы",
+      replace:"(o.cmt ? '<div class=\"note\"><b>Комментарий: </b>' + esc(o.cmt).replace(/\\n/g, '<br>') + '</div>' : '') + '<div class=\"note\">' + esc(co.note) + ' Гарантия на работы",
+      count:1
+    },
+    {
+      name:'смета: единицы, тип и действия со строками, показ заказчику, комментарий',
+      find:'/* шапка объекта: на телефоне свёрнута в одну строку */',
+      replace:`var UNITS = ['м²', 'м.п.', 'м', 'м³', 'шт', 'компл.', 'точка', 'кг', 'т', 'л', 'меш.', 'упак.', 'рейс', 'смена', 'час', 'усл.'];
+function unitNorm(u){ u = String(u || '').trim(); var m = { 'м2':'м²', 'кв.м':'м²', 'кв м':'м²', 'м.кв':'м²', 'мп':'м.п.', 'м.п':'м.п.', 'пог.м':'м.п.', 'п.м':'м.п.', 'м3':'м³', 'куб.м':'м³', 'шт.':'шт', 'компл':'компл.', 'к-т':'компл.' }; return m[u.toLowerCase()] || u; }
+/* смена единицы: у работ «по размерам помещения» площадь/периметр подходят только к м² и м.п.; иначе количество становится ручным */
+function setUnit(ln, r, u){ u = unitNorm(u); if (!u) return; var was = r ? qty(ln, r) : (+ln.qty || 0); ln.unit = u; if (ln.geo && !ln.manual){ var fit = ln.geo === 'perim' ? u === 'м.п.' : u === 'м²'; if (!fit){ ln.manual = true; ln.qty = r2(was); } } }
+function unitSel(ln, r, after){ var cur = lnUnit(ln), s = h('select', { class:'usel', title:'Единица измерения' }), L = UNITS.slice(); if (cur && L.indexOf(cur) < 0) L.unshift(cur);
+  L.forEach(function(u){ s.appendChild(h('option', { value:u, text:u })); }); s.appendChild(h('option', { value:'__other', text:'Другая…' })); s.value = cur;
+  s.onchange = function(){ var v = s.value; if (v === '__other'){ v = prompt('Единица измерения', cur) || ''; if (!v.trim()){ s.value = cur; return; } } setUnit(ln, r, v); save(); if (after) after(); };
+  s.onclick = function(e){ e.stopPropagation(); }; return s; }
+function roomPick(o, title, skip, done){ var s = h('select'); (o.rooms || []).forEach(function(x, i){ if (x !== skip) s.appendChild(h('option', { value:x.id, text:(i + 1) + '. ' + (x.name || 'Помещение') })); });
+  if (!s.options.length) return toast('Других помещений нет — добавьте помещение');
+  var box = dlg(title, [field('Помещение', s), h('div', { class:'row' }, [h('span', { class:'sp' }), btn('check', 'Готово', '', function(){ var t = byId(o.rooms, s.value); box.remove(); if (t) done(t); })])]); }
+function lnAct(a, o, r, ln, after){
+  if (a === 'copyto' || a === 'moveto') return roomPick(o, a === 'copyto' ? 'Копировать «' + ln.name + '» в помещение' : 'Перенести «' + ln.name + '» в помещение', r, function(t){ var c = a === 'copyto' ? clone(ln) : ln; if (a === 'copyto'){ c.id = uid(); c.done = false; delete c.doneAt; if (ln.id && typeof matCopy === 'function') matCopy(o, ln.id, c.id); } else r.lines.splice(r.lines.indexOf(ln), 1); t.lines = t.lines || []; t.lines.push(c); save(); toast((a === 'copyto' ? 'Скопировано в ' : 'Перенесено в ') + (t.name || 'помещение')); if (after) after(); });
+  if (a === 'tocat'){ var w = ln.wid && workCat(ln.wid);
+    if (w){ if (!confirm('Записать в справочник цену ' + rub(ln.price) + ' за ' + lnUnit(ln) + ' для «' + w.name + '»?')) return; w.price = +ln.price || 0; if (ln.mprice != null) w.mprice = +ln.mprice || 0; if (ln.unit) w.unit = ln.unit; save(); return toast('Цена в справочнике обновлена'); }
+    var sec = prompt('Раздел справочника для этой работы', 'Мои работы'); if (sec === null) return;
+    var nw = { id:uid(), code:'', sec:sec.trim() || 'Мои работы', sub:'', name:ln.name, unit:lnUnit(ln), price:+ln.price || 0, mprice:+ln.mprice || 0, geo:ln.manual ? '' : (ln.geo || ''), grp:'', rule:'', est:false, mats:[] };
+    S.cat.works.push(nw); ln.wid = nw.id; save(); toast('Сохранено в справочник: ' + nw.sec); if (after) after(); } }
+/* массовые: тип строки и единица */
+var smBulkTy = smBulk; smBulk = function(){ smBulkTy.apply(this, arguments); var bar = $('#smbulk'), o = smO(); if (!bar || !o || bar.querySelector('.bk-ty')) return; var ids = Object.keys(SMSEL).filter(function(id){ return smFindLine(id); }); if (!ids.length) return;
+  var ty = h('select', { class:'bk-ty', title:'Тип строки' }, [h('option', { value:'', text:'Тип…' })].concat(Object.keys(TYN).map(function(k){ return h('option', { value:k, text:TYN[k][0] + ' · ' + TYN[k][1] }); })));
+  ty.onchange = function(){ var v = ty.value; ty.value = ''; if (!v) return; ids.forEach(function(id){ var f = smFindLine(id); if (!f) return; if (v === 'r') delete f.l.ty; else f.l.ty = v; }); save(); go('obj', o.id); toast('Тип изменён у строк: ' + ids.length); };
+  var un = h('select', { class:'bk-un', title:'Единица измерения' }, [h('option', { value:'', text:'Ед. изм…' })].concat(UNITS.map(function(u){ return h('option', { value:u, text:u }); })).concat([h('option', { value:'__other', text:'Другая…' })]));
+  un.onchange = function(){ var v = un.value; un.value = ''; if (v === '__other') v = prompt('Единица измерения') || ''; if (!v) return; ids.forEach(function(id){ var f = smFindLine(id); if (f) setUnit(f.l, f.r, v); }); save(); go('obj', o.id); toast('Единица изменена у строк: ' + ids.length); };
+  var first = bar.querySelector('select'); bar.insertBefore(un, first || null); bar.insertBefore(ty, un); };
+/* режим «Показ заказчику»: прячем себестоимость, зарплаты, наценки и прибыль — можно показывать экран клиенту */
+var CVIEW_T = ['Зарплаты по смете', 'Наценки и скидка', 'Себестоимость'], CVIEW_ROWS = ['Мастера по смете', 'Прораб / менеджер', 'Материалы — закупка', 'Прибыль по смете'];
+function cviewMark(w){ $$('.card', w).forEach(function(c){ var t = c.querySelector('h3'), tx = (c.innerText || '').slice(0, 400); if ((t && CVIEW_T.some(function(x){ return t.textContent.indexOf(x) === 0; })) || /СЕБЕСТОИМОСТЬ[\\s\\S]*ПРИБЫЛЬ/i.test(tx) && /Себестоимость —/.test(tx)) c.classList.add('ccost'); });
+  $$('#view .row, #view tr, #view .kv, #view div', w).forEach(function(el){ if (el.children.length > 4) return; var t = (el.firstElementChild && el.firstElementChild.textContent || '').trim(); if (CVIEW_ROWS.indexOf(t) > -1) el.classList.add('ccost'); });
+  $$('.paywarn, .smsum, .sms-r', w).forEach(function(x){ x.classList.add('ccost'); }); $$('small, span, div', w).forEach(function(x){ if (!x.children.length && /^зарплата .* маржа/.test((x.textContent || '').trim())) x.classList.add('ccost'); }); }
+function cviewToggle(w, o){ var tools = w.querySelector('.smtools'); if (!tools || tools.querySelector('.cvw')) return; var on = !!S.set.cview, c = h('input', { type:'checkbox' }); c.checked = on;
+  c.onchange = function(){ S.set.cview = c.checked ? 1 : 0; save(); document.body.classList.toggle('cview', c.checked); go('obj', o.id); };
+  tools.insertBefore(h('label', { class:'cvw', title:'Скрыть себестоимость, зарплаты, наценки и прибыль — можно показывать экран заказчику' }, [c, h('span', { text:'Показ заказчику' })]), tools.firstChild); document.body.classList.toggle('cview', on); }
+function cmtCard(w, o){ if (w.querySelector('.cmtc')) return; var anchor = [].filter.call(w.querySelectorAll('.card'), function(c){ var t = c.querySelector('h3'); return t && /^Итог сметы/.test(t.textContent); })[0]; if (!anchor) return;
+  var t = h('textarea', { rows:'3', placeholder:'Например: материалы закупает заказчик по нашему списку; срок работ 25 рабочих дней' }); t.value = o.cmt || ''; t.oninput = function(){ o.cmt = t.value; save(); };
+  var c = card('Комментарий для заказчика', [t, h('small', { class:'muted', text:'Печатается в смете клиенту.' })], 'cmtc'); var host = anchor.parentNode; host.parentNode.insertBefore(c, host.nextSibling); }
+var vObjCv = V.obj; V.obj = function(w, a){ vObjCv(w, a); var tab = String(a || '').split('|')[1] || ''; document.body.classList.toggle('cview', !!S.set.cview && (!tab || tab === 'smeta')); if (tab && tab !== 'smeta') return; var o = byId(S.objs, String(a || '').split('|')[0]); if (!o || !can('smeta')) return; cviewMark(w); cmtCard(w, o); };
+var smTidyCv = smTidy; smTidy = function(w){ var r = smTidyCv.apply(this, arguments); try { var v = w || document.getElementById('view'), o = typeof smO === 'function' ? smO() : null; if (v && o && can('smeta')){ cviewToggle(v, o); if (document.body.classList.contains('cview')) cviewMark(v); } } catch(e){} return r; };
+var goCv = go; go = function(v, a){ if (v !== 'obj') document.body.classList.remove('cview'); return goCv(v, a); };
+/* шапка объекта: на телефоне свёрнута в одну строку */`,
+      count:1
+    },
+    {
       name:'единицы измерения: у каждой строки сметы, даже если не записаны в строке',
       find:"fld('Кол-во, ' + ln.unit, h('span', { class:'qw' }, [q, auto]), 'q')",
-      replace:"fld('Кол-во, ' + lnUnit(ln), h('span', { class:'qw' }, [q, h('em', { class:'qu', text:lnUnit(ln) }), auto]), 'q')",
+      replace:"fld('Кол-во, ' + lnUnit(ln), h('span', { class:'qw' }, [q, unitSel(ln, r, after), auto]), 'q')",
       count:1
     },
     {
@@ -136,7 +205,7 @@ function smetaStagesHtml(o, C){ stagesFromSmeta(o); var P = smetaPlan(o); if (!P
 var otfStSm = OTF.stages; OTF.stages = function(w, o){ var r = otfStSm.apply(this, arguments); if (!can('smeta')) return r; var tmpl = stagesTemplate(o), P = smetaPlan(o);
   if (P.length){ var first = w.querySelector('.card'); var box = card(null, [h('div', { class:'row' }, [h('b', { text:tmpl ? 'Этапы сейчас — общий шаблон, не по этой смете' : 'Этапы по смете' }), h('span', { class:'sp' }), btn('', tmpl ? 'Собрать этапы по смете' : 'Пересобрать по смете', tmpl ? '' : 'lt xs', function(){
       if ((o.stages || []).some(function(s){ return s.done || s.paid; }) && !confirm('Часть этапов уже отмечена выполненной или оплаченной. Пересобрать этапы по смете? Отметки сохранятся у этапов с тем же названием.')) return; stagesFromSmeta(o, true); toast('Этапы собраны по смете'); go('obj', o.id + '|stages'); })]),
-    h('small', { class:'muted', text:'По смете: ' + P.map(function(p){ return p.name.split(':')[0] + ' — ' + rub(p.sum); }).join(' · ') })], 'smst'); if (first) first.parentNode.insertBefore(box, first.nextSibling); else w.appendChild(box); }
+    h('small', { class:'muted', text:'По смете: ' + P.map(function(p){ return p.name.split(':')[0] + ' — ' + rub(p.sum); }).join(' · ') })], 'smstg'); if (first) first.parentNode.insertBefore(box, first.nextSibling); else w.appendChild(box); }
   return r; };
 /* шапка объекта: на телефоне свёрнута в одну строку */`,
       count:1
