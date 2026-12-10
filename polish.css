@@ -423,3 +423,5 @@ textarea{resize:vertical}
 .crmbar.mfil .ftog{display:inline-flex;flex:none;min-height:38px}
 .crmbar.mfil:not(.fo)>select:not(.pipe){display:none}
 .crmbar.mfil input[type=search]{flex:1 1 260px;min-width:0}
+
+.tcimgerr{display:block;margin:4px 0;padding:10px 12px;border:1px dashed var(--line,#ccc);border-radius:8px;background:#fff7ed;color:#9a3412;font-size:13px;text-align:left;cursor:pointer;width:100%}

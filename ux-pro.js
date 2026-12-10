@@ -76,6 +76,23 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
   };
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
+    {
+      name:'фото в чате: при ошибке показываем причину и даём повторить',
+      find:"h('img', { class:'tcimg', src:u, alt:'',",
+      replace:"h('img', { class:'tcimg', src:u, alt:'', onerror:function(){ tcImgErr(this, x); },",
+      count:1
+    },
+    {
+      name:'фото в чате: функция разбора ошибки загрузки',
+      find:'function tcMedia(M){',
+      replace:`function tcImgErr(img, x){ if (x.pend || img.dataset.err) return; img.dataset.err = '1'; var url = mediaUrl(x.id);
+  var note = h('button', { type:'button', class:'tcimgerr', text:'Фото не открылось — нажмите, чтобы повторить' });
+  note.onclick = function(e){ e.stopPropagation(); note.textContent = 'Загружаю…'; delete img.dataset.err; img.style.display = ''; img.src = url + '&r=' + Date.now(); note.remove(); };
+  img.style.display = 'none'; img.parentNode && img.parentNode.insertBefore(note, img.nextSibling);
+  fetch(url, { method:'GET', headers:{ Range:'bytes=0-0' } }).then(function(r){ if (r.ok) return; return r.text().then(function(t){ var m = ''; try { m = JSON.parse(t).error; } catch(e){} note.textContent = 'Фото не открылось: ' + (m || ('ошибка ' + r.status)) + ' — нажмите, чтобы повторить'; }); }).catch(function(){ note.textContent = 'Фото не открылось: нет связи с сервером — нажмите, чтобы повторить'; }); }
+function tcMedia(M){`,
+      count:1
+    },
     { name:'лента: загруженные на сервер вложения показываются как снятые камерой', count:1,
       find:"if (!(media || []).some(function(m){ return m.cam; })) return f.apply(this, arguments);",
       replace:"if (!(media || []).some(function(m){ return m.cam || m.up; })) return f.apply(this, arguments);" },
