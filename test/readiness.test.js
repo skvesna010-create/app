@@ -83,9 +83,13 @@ test('суммы и календарные даты проверяются до 
 test('каждое readiness-исправление точно соответствует неизменному app.js', () => {
   const window = loadLayers(['readiness-pro.js']);
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.equal(window.DPRO_REPLACEMENTS.length, 15);
-  assert.equal(window.DPRO_PATCHES.length, 1);
+  assert.equal(window.DPRO_REPLACEMENTS.length, 17);
+  assert.equal(window.DPRO_PATCHES.length, 2);
   const receipt = window.DPRO_PATCHES[0];
+  const sync = window.DPRO_PATCHES[1];
+  assert.equal(app.split(sync.start).length - 1, 1);
+  assert.equal(app.split(sync.end).length - 1, 1);
+  assert.ok(sync.source.join('\n').includes('CRM.merge3'));
   assert.equal(app.split(receipt.start).length - 1, 1);
   assert.ok(receipt.source.join('\n').includes('var values = r.items.map'));
   assert.ok(receipt.source.join('\n').includes('+x.value < 0'));

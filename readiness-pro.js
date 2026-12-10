@@ -35,6 +35,18 @@
 
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
     {
+      name:'обёртка заявок с сайта передаёт флаг слияния синхронизации',
+      find:"applyRecs = function(L, st){ var fresh = L.filter(function(r){ return r.c === 'deals' && r.d && r.d.api && !byId(S.deals, r.i); }); var n = applyRecs0(L, st);",
+      replace:"applyRecs = function(L, st, merge){ var fresh = L.filter(function(r){ return r.c === 'deals' && r.d && r.d.api && !byId(S.deals, r.i); }); var n = applyRecs0(L, st, merge);",
+      count:1
+    },
+    {
+      name:'обёртка справочника передаёт флаг слияния синхронизации',
+      find:"applyRecs = function(L, st){ var n = applyRecsP(L, st);",
+      replace:"applyRecs = function(L, st, merge){ var n = applyRecsP(L, st, merge);",
+      count:1
+    },
+    {
       name:'безопасная нормализация состояния при запуске',
       find:'if (!S || !S.cat) S = fresh();',
       replace:`var readinessState = S && CRM.normalizeBackup(S);
@@ -170,4 +182,51 @@ function seeClient(c){ var m = me(); return CRM.seeClient(lvl('crm'), m.id, c, S
       count:1
     }
   ]);
+
+  window.DPRO_PATCHES = window.DPRO_PATCHES.concat([{
+    name:'синхронизация без потери правок двух устройств',
+    start:'function syncNow(){',
+    end:'function afterRemote(){',
+    source:`/* Синхронизация без потери правок: сначала забираем изменения коллег, сливаем их со своими
+   (по полям и по строкам — CRM.merge3, общая база хранится в IndexedDB), потом отправляем своё. */
+var SYB = null, SYBdirty = {};
+function sybDb(){ return new Promise(function(ok, no){ var r = indexedDB.open('dproSync', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('b'); }; r.onsuccess = function(){ ok(r.result); }; r.onerror = function(){ no(r.error); }; }); }
+function sybLoad(){ if (SYB) return Promise.resolve(SYB); SYB = {};
+  return sybDb().then(function(db){ return new Promise(function(ok){ var t = db.transaction('b', 'readonly'), st = t.objectStore('b'), rq = st.openCursor();
+    rq.onsuccess = function(){ var c = rq.result; if (c){ SYB[c.key] = c.value; c.continue(); } else ok(SYB); }; rq.onerror = function(){ ok(SYB); }; }); }).catch(function(){ return SYB; }); }
+function sybSet(k, v){ if (!SYB) return; if (v === undefined) delete SYB[k]; else SYB[k] = JSON.parse(JSON.stringify(v)); SYBdirty[k] = 1; }
+function sybFlush(){ var ks = Object.keys(SYBdirty); if (!ks.length) return Promise.resolve(); SYBdirty = {};
+  return sybDb().then(function(db){ return new Promise(function(ok){ var t = db.transaction('b', 'readwrite'), st = t.objectStore('b'); ks.forEach(function(k){ if (k in SYB) st.put(SYB[k], k); else st.delete(k); }); t.oncomplete = ok; t.onerror = ok; t.onabort = ok; }); }).catch(function(){}); }
+function syncNow(){ if (!SRV.on() || syncBusy || !navigator.onLine) return Promise.resolve(); syncBusy = true; var st = synState(); st.h = st.h || {};
+  if (st.hv !== 2){ var R0 = toRecs(); Object.keys(st.h).forEach(function(k){ if (k in R0 && st.h[k] === hs32(JSON.stringify(R0[k]))) st.h[k] = hs32(canon(R0[k])); }); st.hv = 2; synSave(st); }
+  var out = [];
+  return sybLoad().then(function(){ return SRV.req('GET', '/sync?since=' + (st.rev || 0)); }).then(function(j){
+    var ch = applyRecs(j.recs || [], st, true); st.rev = j.rev; synSave(st); if (ch) afterRemote();
+    var R = toRecs();
+    Object.keys(R).forEach(function(k){ if (/#arr$/.test(k)) return; var hv = hs32(canon(R[k])); if (st.h[k] !== hv){ var p = k.indexOf('|'); out.push({ c:k.slice(0, p), i:k.slice(p + 1), d:R[k], _k:k, _h:hv }); } });
+    Object.keys(st.h).forEach(function(k){ if (!(k in R) && !/^_\\|/.test(k)){ var p = k.indexOf('|'); out.push({ c:k.slice(0, p), i:k.slice(p + 1), x:1, _k:k }); } });
+    if (!out.length) return;
+    return SRV.req('POST', '/sync', { recs:out.map(function(r){ return { c:r.c, i:r.i, d:r.d, x:r.x }; }) }).then(function(j2){ var den = {}; (j2.denied || []).forEach(function(d){ den[d.replace(':', '|')] = 1; });
+      out.forEach(function(r){ if (den[r._k]) return; if (r.x){ delete st.h[r._k]; sybSet(r._k); } else { st.h[r._k] = r._h; sybSet(r._k, r.d); } });
+      if (j2.denied && j2.denied.length) console.warn('Нет прав на запись', j2.denied); synSave(st); });
+  }).then(function(){ syncMark(); return sybFlush(); }).catch(function(e){ syncMark(e.message); }).then(function(){ syncBusy = false; });
+}
+/* merge=true — обычная синхронизация: если запись менялась и здесь, и у коллеги, правки сливаются */
+function applyRecs(L, st, merge){ var n = 0, merged = 0;
+  L.forEach(function(r){ var k = r.c + '|' + r.i;
+    if (r.c === '_'){ if (r.x || COLLS[r.i] || (Array.isArray(r.d) && !r.d.length && Array.isArray(S[r.i]) && S[r.i].length && S[r.i][0] && S[r.i][0].id)) return; var cur = canon(S[r.i]), nv = canon(r.d), nh = hs32(nv); if (cur === nv || st.h[k] === nh){ st.h[k] = st.h[k] || nh; sybSet(k, r.d); return; }
+      if (merge && st.h[k] && hs32(cur) !== st.h[k] && S[r.i] !== undefined){ var mv = CRM.merge3(SYB ? SYB[k] : undefined, S[r.i], r.d); S[r.i] = mv; st.h[k] = nh; sybSet(k, r.d); n++; if (canon(mv) !== nv) merged++; return; }
+      S[r.i] = r.d; st.h[k] = nh; sybSet(k, r.d); n++; return; }
+    var arr = S[r.c] = Array.isArray(S[r.c]) ? S[r.c] : [], idx = -1; for (var i = 0; i < arr.length; i++) if (arr[i].id === r.i){ idx = i; break; }
+    if (r.x){ if (idx > -1){ arr.splice(idx, 1); n++; } delete st.h[k]; sybSet(k); return; }
+    if (merge && idx < 0 && st.h[k]) return;   /* удалено здесь и ещё не отправлено — удаление уйдёт следующим шагом */
+    var j = canon(r.d), jh = hs32(j); if (idx > -1 && (canon(arr[idx]) === j || st.h[k] === jh)){ if (!st.h[k]) st.h[k] = jh; sybSet(k, r.d); return; }
+    var nd = r.d;
+    if (merge && idx > -1 && st.h[k] && hs32(canon(arr[idx])) !== st.h[k]){ nd = CRM.merge3(SYB ? SYB[k] : undefined, JSON.parse(JSON.stringify(arr[idx])), r.d); if (canon(nd) !== j) merged++; }
+    if (idx > -1){ var o = arr[idx]; Object.keys(o).forEach(function(kk){ delete o[kk]; }); Object.assign(o, nd); } else arr.unshift(nd); st.h[k] = jh; sybSet(k, r.d); n++; });
+  if (n) localStorage.setItem(KEY, JSON.stringify(S));
+  if (merged){ try { toast(merged === 1 ? 'Объединил ваши правки с правками коллеги' : 'Объединил ваши правки с правками коллег: ' + merged); } catch(e){} }
+  return n; }
+`.split('\n')
+  }]);
 })();

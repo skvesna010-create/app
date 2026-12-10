@@ -377,6 +377,45 @@
     return out.slice(0, limit || 8).map(function(x){ return x.w; });
   }
 
+  /* ---------- объединение правок двух устройств ----------
+     base — версия, которую оба видели последней (может быть неизвестна), mine — моя, theirs — с сервера.
+     Объекты сливаются по полям, списки с id — по элементам (строки сметы, оплаты, помещения),
+     одно и то же поле поменяли оба — остаётся моё (последнее). Без base ничего не удаляется. */
+  function same(a, b){ return JSON.stringify(a) === JSON.stringify(b); }
+  function isPlain(x){ return x && typeof x === 'object' && !Array.isArray(x); }
+  function idList(a){ return Array.isArray(a) && a.length > 0 && a.every(function(x){ return isPlain(x) && x.id != null; }); }
+  function merge3(base, mine, theirs){
+    var nb = base === undefined;
+    if (same(mine, theirs)) return mine;
+    if (!nb && same(mine, base)) return theirs;
+    if (!nb && same(theirs, base)) return mine;
+    if (isPlain(mine) && isPlain(theirs)){
+      var out = {}, keys = {}; [mine, theirs, isPlain(base) ? base : {}].forEach(function(o){ Object.keys(o).forEach(function(k){ keys[k] = 1; }); });
+      Object.keys(keys).forEach(function(k){
+        var b = isPlain(base) ? base[k] : undefined, inM = k in mine, inT = k in theirs;
+        if (inM && inT){ var v = merge3(nb ? undefined : b, mine[k], theirs[k]); if (v !== undefined) out[k] = v; return; }
+        if (nb){ out[k] = inM ? mine[k] : theirs[k]; return; }
+        var inB = isPlain(base) && k in base;
+        if (inM && !inT){ if (!inB || !same(mine[k], b)) out[k] = mine[k]; return; }     /* удалили у них: оставляем, если я менял */
+        if (inT && !inM){ if (!inB || !same(theirs[k], b)) out[k] = theirs[k]; return; }
+      });
+      return out;
+    }
+    if ((idList(mine) || !mine || !mine.length) && (idList(theirs) || !theirs || !theirs.length) && Array.isArray(mine) && Array.isArray(theirs)){
+      var B = {}, M = {}, T = {}; (idList(base) ? base : []).forEach(function(x){ B[x.id] = x; }); mine.forEach(function(x){ M[x.id] = x; }); theirs.forEach(function(x){ T[x.id] = x; });
+      var res = [], used = {};
+      function take(id){ if (used[id]) return; used[id] = 1; var b = B[id], m = M[id], t = T[id];
+        if (m && t){ res.push(merge3(nb ? undefined : b, m, t)); return; }
+        if (m && !t){ if (nb || !b || !same(m, b)) res.push(m); return; }   /* у них удалено: оставляем, если я менял или это новое */
+        if (t && !m){ if (nb || !b || !same(t, b)) res.push(t); return; } }
+      mine.forEach(function(x){ take(x.id); });
+      theirs.forEach(function(x, i){ if (used[x.id]) return; var before = -1; for (var j = i - 1; j >= 0; j--){ var pid = theirs[j].id; for (var q = 0; q < res.length; q++) if (res[q].id === pid){ before = q; break; } if (before > -1) break; }
+        var n = res.length; take(x.id); if (res.length > n){ var it = res.pop(); res.splice(before + 1, 0, it); } });
+      return res;
+    }
+    return mine;
+  }
+
   function stockBalance(movements){
     var out = {};
     (movements || []).forEach(function(m){ out[m.mid] = (out[m.mid] || 0) + (m.kind === 'in' ? 1 : -1) * (+m.qty || 0); });
@@ -450,5 +489,5 @@
     dateISO:dateISO, monthISO:monthISO, isDateISO:isDateISO, positiveAmount:positiveAmount, addDays:addDays, shiftMonth:shiftMonth,
     stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup,
     materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2,
-    rankWorks:rankWorks, stemRu:stemRu };
+    rankWorks:rankWorks, stemRu:stemRu, merge3:merge3 };
 });
