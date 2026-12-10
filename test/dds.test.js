@@ -38,3 +38,13 @@ test('доли не обязаны давать 100 — делятся проп�
   const r = CRM.ddsReport(L, { from:'2026-11-01', to:'2026-11-30', shares:[{ key:'owner', pct:3 }, { key:'p1', pct:2 }] });
   assert.equal(r.split[0].part, 84000);
 });
+test('полная прибыль: вычитаются начисленные зарплаты, а не только выплаченные; доли — от полной', () => {
+  const earn = [{ d:'2026-11-20', sum:60000 }, { d:'2026-11-25', sum:25000 }, { d:'2026-12-04', sum:10000 }];
+  const r = CRM.ddsReport(L, { from:'2026-11-01', to:'2026-11-30', step:'month', shares, earn });
+  assert.equal(r.total.earn, 85000); assert.equal(r.total.profit, 140000); assert.equal(r.total.profitFull, 140000 + 60000 - 85000);
+  assert.equal(r.base, 'full'); assert.equal(r.split[0].part, Math.round(115000 * 0.6));
+  assert.equal(r.allFull, r.allProfit + 60000 - 95000);
+  assert.equal(r.periods[0].profitFull, 115000);
+  const c = CRM.ddsReport(L, { from:'2026-11-01', to:'2026-11-30', step:'month', shares, earn, base:'cash' });
+  assert.equal(c.split[0].part, 84000);
+});

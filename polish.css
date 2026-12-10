@@ -438,3 +438,10 @@ textarea{resize:vertical}
 .ddsrow{align-items:end}
 @media (max-width:560px){.ddsln{grid-template-columns:minmax(0,1fr) auto 38px}.ddsln>i{display:none}}
 .ddspart td:first-child b{white-space:nowrap}
+.ddsh{margin:18px 2px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b7280)}
+.ddsbase{gap:8px;margin-top:10px;font-size:14px;align-items:center;cursor:pointer}
+.ddsln.ob{grid-template-columns:minmax(0,1fr) auto}.ddsln.ob>i,.ddsln.ob>small:last-child{display:none}
+.ddsln.ob.tot{border-top:2px solid var(--line,#ddd);margin-top:4px;padding-top:10px;font-size:15px}
+.ddsper .tw,.ddscrew .tw{overflow-x:auto}
+.ddspart td .btn{margin-top:6px}
+.ddsln.ob.tot>b:first-child{text-align:left}

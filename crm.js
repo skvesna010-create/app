@@ -489,12 +489,19 @@
         else { z.out += sum; z.groupsOut[g] = (z.groupsOut[g] || 0) + sum; }
       });
     });
-    var bal = open, periods = Object.keys(P).sort().map(function(k){ var b = P[k]; b.profit = b.inc - b.out; b.open = bal; bal += b.profit - b.draw; b.close = bal; return b; });
-    T.profit = T.inc - T.out; T.open = open; T.close = bal;
+    /* начисленные зарплаты (opts.earn: [{ d, sum }]) — полная прибыль считается «после всех вычетов»:
+       вместо выплаченных за период зарплат вычитаются начисленные (включая ещё не выплаченные) */
+    var hasEarn = Array.isArray(opts.earn), allEarn = 0, allSalPaid = 0; T.earn = 0;
+    (ledger || []).forEach(function(x){ if (x.kind !== 'in' && ddsGroup(x) === 'Зарплаты') allSalPaid += +x.sum || 0; });
+    if (hasEarn) opts.earn.forEach(function(e){ var v = +e.sum || 0, d = String(e.d || ''); if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return; allEarn += v; if (d < from || d > to) return;
+      var pr = ddsPeriodOf(d, step), b = P[pr.key] || (P[pr.key] = { key:pr.key, from:pr.from, to:pr.to, inc:0, out:0, draw:0, groupsIn:{}, groupsOut:{}, drawBy:{} }); b.earn = (b.earn || 0) + v; T.earn += v; });
+    var bal = open, periods = Object.keys(P).sort().map(function(k){ var b = P[k]; b.earn = b.earn || 0; b.profit = b.inc - b.out; b.profitFull = b.profit + (b.groupsOut['Зарплаты'] || 0) - b.earn; b.open = bal; bal += b.profit - b.draw; b.close = bal; return b; });
+    T.profit = T.inc - T.out; T.open = open; T.close = bal; T.profitFull = T.profit + (T.groupsOut['Зарплаты'] || 0) - T.earn;
+    var allFull = allProfit + allSalPaid - allEarn, full = hasEarn && opts.base !== 'cash', baseP = full ? T.profitFull : T.profit, baseAll = full ? allFull : allProfit;
     var pctSum = shares.reduce(function(a, s){ return a + (+s.pct || 0); }, 0) || 100;
-    var split = shares.map(function(s){ var k = (+s.pct || 0) / pctSum, part = Math.round(T.profit * k), paid = T.drawBy[s.key] || 0, totalPart = Math.round(allProfit * k), totalPaid = allDraw[s.key] || 0;
+    var split = shares.map(function(s){ var k = (+s.pct || 0) / pctSum, part = Math.round(baseP * k), paid = T.drawBy[s.key] || 0, totalPart = Math.round(baseAll * k), totalPaid = allDraw[s.key] || 0;
       return { key:s.key, name:s.name || '', pct:+s.pct, part:part, paid:paid, left:part - paid, totalPart:totalPart, totalPaid:totalPaid, owe:totalPart - totalPaid }; });
-    return { periods:periods, total:T, split:split, allProfit:allProfit };
+    return { periods:periods, total:T, split:split, allProfit:allProfit, allFull:allFull, allEarn:allEarn, allSalPaid:allSalPaid, base:full ? 'full' : 'cash' };
   }
 
   function plainObject(x){ return !!x && Object.prototype.toString.call(x) === '[object Object]' && !Array.isArray(x); }
