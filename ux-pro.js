@@ -88,7 +88,7 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
       replace:`/* ---------- образец договора («рыба»): наш текст договора и логотип, без данных клиента, сумм, дат и реквизитов ---------- */
 /* в образце нет ни названия, ни ОПФ, ни реквизитов, ни контактов, ни имён — только логотип */
 /* документы: деловой стандарт — Times New Roman, плотная вёрстка, без лишних разрывов страниц */\nDOC_CSS += '@page{size:A4;margin:12mm 12mm 12mm 15mm}html{font-size:13px}body{line-height:1.4}p{margin:0 0 4px}h2{margin:12px 0 4px}' + '@media print{html{font-size:9.5pt}body{line-height:1.2}p{margin:0 0 .15em;line-height:1.2}h1{font-size:12pt;margin:.2em 0 .1em}h1+.sub,.sub{margin-bottom:.4em}.row2{margin:.2em 0 .5em}h2{font-size:10pt;margin:.6em 0 .2em}table{font-size:8.5pt;margin:.2em 0 .4em}td,th{padding:2px 4px}.hd{margin-bottom:6px;padding-bottom:4px}.hd img.lgi{height:34px}.hd svg{width:32px;height:32px}.sig2{margin-top:10px}.ln2{margin-top:10px}.dbrk{break-before:auto!important;margin-top:1.2em}}' + '@media (max-width:640px){html{font-size:13px}}';\nvar SAMPLE_KEEP = ['logo', 'city', 'guarantee', 'valid', 'kind', 'vat', 'nds', 'vatPct', 'ndsPct', 'tax', 'usn'];
-function sampleContract(how){
+function sampleHtml(){
   var keepCo = S.co, keepEnts = S.ents, keepDef = S.set.defEnt, keepRub = rub, keepMoney = money, keepNum = num, keepCO = CO, keepIsp = partyIsp, keepZak = partyZak, keepSig = sigBlock, res = null;
   var base = entCo(null), secret = [];
   var IDK = /^(name|full|short|brand|org|phone\\d*|tel|email|mail|site|web|inn|kpp|ogrn|ogrnip|dir|dirName|fio|bank|bik|rs|ks|acc|corr|addr|jaddr|paddr|pass|passBy|reg|okpo|okved|max|tg|wa|vk|ig)$/i;
@@ -105,7 +105,7 @@ function sampleContract(how){
     try { entCo(o); var body = contractHtml(o); docSink = function(t, html){ res = html; return html; }; docOpen('Образец договора подряда', body, 'obrazec-dogovora'); }
     finally { S.clients.splice(S.clients.indexOf(cl), 1); }
   } finally { S.co = keepCo; S.ents = keepEnts; S.set.defEnt = keepDef; rub = keepRub; money = keepMoney; num = keepNum; CO = keepCO; partyIsp = keepIsp; partyZak = keepZak; sigBlock = keepSig; docSink = null; }
-  if (!res) return toast('Не получилось собрать образец');
+  if (!res){ toast('Не получилось собрать образец'); return null; }
   /* страховка: любые оставшиеся упоминания названия, телефона, почты, сайта и реквизитов заменяем пустой строкой */
   secret.sort(function(a, b){ return b.length - a.length; }).forEach(function(t){ var e = esc(t); [t, e].forEach(function(x){ if (x && res.indexOf(x) > -1) res = res.split(x).join('<span class="bl" style="min-width:160px"></span>'); }); });
   res = res.replace(/<title>[^<]*<\\/title>/, '<title>Образец договора подряда</title>');
@@ -113,12 +113,19 @@ function sampleContract(how){
   res = res.replace(/(<div class="bar">)/, '$1<span style="background:#fff7ed;color:#9a3412;border-radius:6px;padding:4px 8px;margin-right:8px">Образец</span>');
   var stamp = '<div style="margin:0 0 14px;padding:8px 12px;border:1px dashed #bbb;border-radius:6px;font-size:12px;color:#555">ОБРАЗЕЦ для ознакомления. Стороны, адрес, сроки, цена и реквизиты заполняются при заключении договора.</div>';
   res = res.replace(/(<div class="page">[\\s\\S]*?<\\/div><\\/div>)/, '$1' + stamp);
-  logA('Документ: образец договора');
-  if (how === 'file'){ download('Образец_договора.html', res, 'text/html;charset=utf-8'); toast('Образец скачан — откройте и нажмите «Печать / PDF», чтобы сохранить PDF'); return; }
-  var url = URL.createObjectURL(new Blob([res], { type:'text/html;charset=utf-8' })), wnd = window.open(url, '_blank');
-  if (!wnd){ download('Образец_договора.html', res, 'text/html;charset=utf-8'); toast('Окно заблокировано — образец скачан файлом'); }
+  return res; }
+/* кнопка «Word» в окне любого документа: окно открыто программой, поэтому зовёт её сборщик .docx */
+function wordBtnAdd(html, name){ var b = '<button data-n="' + esc(name || 'Документ') + '" onclick="var n=this.dataset.n;if(window.opener&&window.opener.dproWord){this.textContent=\\'Готовлю Word…\\';var me=this;window.opener.dproWord(document.documentElement.outerHTML,n).then(function(){me.textContent=\\'Word\\'},function(e){me.textContent=\\'Word\\';alert(e.message)})}else{alert(\\'Откройте документ из программы Домилия Про, чтобы скачать Word\\')}" style="background:#2B579A;margin-right:8px">Скачать Word</button>';
+  return html.replace('<button onclick="window.print()">', b + '<button onclick="window.print()">'); }
+function docWin(html, file){ var url = URL.createObjectURL(new Blob([html], { type:'text/html;charset=utf-8' })), wnd = window.open(url, '_blank');
+  if (!wnd){ download((file || 'dokument') + '.html', html, 'text/html;charset=utf-8'); toast('Окно заблокировано — документ скачан файлом'); }
   setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); }
-function sampleBtns(){ return h('div', { class:'row smpl' }, [btn('file', 'Образец договора', 'lt xs', function(){ sampleContract(); }), btn('down', 'Скачать файлом', 'lt xs', function(){ sampleContract('file'); })]); }
+var docOpenW = docOpen; docOpen = function(t, b, f){ if (docSink) return docOpenW(t, b, f); var got = null; docSink = function(tt, html){ got = html; return html; }; try { docOpenW(t, b, f); } finally { docSink = null; } if (!got) return; docWin(wordBtnAdd(got, String(t || f || 'Документ').replace(/<[^>]+>/g, '')), f); logA('Документ: ' + t); };
+function sampleContract(how){ var res = sampleHtml(); if (!res) return; logA('Документ: образец договора');
+  if (how === 'word'){ toast('Готовлю Word…'); return window.dproWord ? window.dproWord(res, 'Образец договора').then(function(){ toast('Образец договора скачан в Word'); }, function(e){ toast(e.message); }) : toast('Модуль Word не загрузился — обновите страницу'); }
+  if (how === 'file'){ download('Образец_договора.html', res, 'text/html;charset=utf-8'); toast('Образец скачан — откройте и нажмите «Печать / PDF», чтобы сохранить PDF'); return; }
+  docWin(wordBtnAdd(res, 'Образец договора'), 'obrazec-dogovora'); }
+function sampleBtns(){ return h('div', { class:'row smpl' }, [btn('file', 'Образец договора', 'lt xs', function(){ sampleContract(); }), btn('down', 'Скачать в Word', 'lt xs', function(){ sampleContract('word'); }), btn('pdf', 'Файлом для печати', 'lt xs', function(){ sampleContract('file'); })]); }
 var uxDealSmpl = uxDeal; uxDeal = function(){ uxDealSmpl(); var v = $('#view'); if (!v || v.querySelector('.smplc')) return; var col = v.querySelector('.dlr') || v.querySelector('.dll'); if (!col) return;
   col.insertBefore(card(null, [h('div', { class:'row' }, [h('b', { text:'Клиент просит договор?' }), h('span', { class:'sp' })]), h('small', { class:'muted', text:'Текст нашего договора только с логотипом: без названия, реквизитов, имён, цен и дат — можно сразу отправить почитать.' }), sampleBtns()], 'smplc'), col.firstChild); };
 var vCompanySmpl = V.company; V.company = function(w, a){ vCompanySmpl(w, a); if ((a || 'main') !== 'ents') return; w.appendChild(card('Образец договора для клиентов', [h('small', { class:'muted', text:'Текст нашего договора только с логотипом: без названия компании, ООО/ИП, реквизитов, контактов, имён, адреса, сроков и цены. Отправляйте, когда просят «посмотреть договор».' }), sampleBtns()], 'smplc')); };
