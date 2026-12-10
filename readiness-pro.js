@@ -208,7 +208,10 @@ function syncNow(){ if (!SRV.on() || syncBusy || !navigator.onLine) return Promi
     if (!out.length) return;
     return SRV.req('POST', '/sync', { recs:out.map(function(r){ return { c:r.c, i:r.i, d:r.d, x:r.x }; }) }).then(function(j2){ var den = {}; (j2.denied || []).forEach(function(d){ den[d.replace(':', '|')] = 1; });
       out.forEach(function(r){ if (den[r._k]) return; if (r.x){ delete st.h[r._k]; sybSet(r._k); } else { st.h[r._k] = r._h; sybSet(r._k, r.d); } });
-      if (j2.denied && j2.denied.length) console.warn('Нет прав на запись', j2.denied); synSave(st); });
+      if (j2.denied && j2.denied.length) console.warn('Нет прав на запись', j2.denied);
+      /* сервер не принял часть правок (нет прав) и вернул сохранённую версию — показываем её, чтобы не отправлять одно и то же снова */
+      if (j2.back && j2.back.length){ j2.back.forEach(function(r){ delete st.h[r.c + '|' + r.i]; }); if (applyRecs(j2.back, st)) afterRemote(); toast('Часть изменений не сохранена: на это нужны права руководителя'); }
+      synSave(st); });
   }).then(function(){ syncMark(); return sybFlush(); }).catch(function(e){ syncMark(e.message); }).then(function(){ syncBusy = false; });
 }
 /* merge=true — обычная синхронизация: если запись менялась и здесь, и у коллеги, правки сливаются */
