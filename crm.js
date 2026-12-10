@@ -453,6 +453,50 @@
     return rows.sort(function(a, b){ return String(b.d).localeCompare(String(a.d)) || b.seq - a.seq; });
   }
 
+  /* ---------- ДДС: движение денег по периодам и доли партнёров ----------
+     ledger — строки cashLedger; opts: { from, to, step:'week'|'half'|'month', shares:[{ key, name, pct }] }.
+     Выплаты партнёрам (статья «Выплата партнёру», who = ключ партнёра) — не расход бизнеса, а распределение прибыли. */
+  var DDS_PARTNER = 'Выплата партнёру';
+  function ddsGroup(x){
+    if (x.kind === 'in') return /^(Оплата клиента|Доплата|Аванс)/.test(x.cat) ? 'Оплаты клиентов' : 'Прочие поступления';
+    if (x.cat === DDS_PARTNER) return '';
+    if (x.cat === 'Зарплата') return 'Зарплаты';
+    if (x.cat === 'Материалы') return 'Материалы';
+    if (x.cat === 'Субподряд') return 'Субподряд';
+    return x.oid ? 'Прочие расходы по объектам' : 'Общие: ' + (x.cat || 'Прочее');
+  }
+  function isoD(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function ddsPeriodOf(d, step){
+    var t = new Date(d + 'T12:00:00'), y = t.getFullYear(), m = t.getMonth();
+    if (step === 'week'){ var mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7)); var sun = new Date(mon); sun.setDate(mon.getDate() + 6); return { key:isoD(mon), from:isoD(mon), to:isoD(sun) }; }
+    if (step === 'half'){ var first = t.getDate() <= 15, last = new Date(y, m + 1, 0).getDate(); return { key:isoD(new Date(y, m, first ? 1 : 16)), from:isoD(new Date(y, m, first ? 1 : 16)), to:isoD(new Date(y, m, first ? 15 : last)) }; }
+    return { key:isoD(new Date(y, m, 1)), from:isoD(new Date(y, m, 1)), to:isoD(new Date(y, m + 1, 0)) };
+  }
+  function ddsReport(ledger, opts){
+    opts = opts || {}; var step = opts.step || 'month', from = opts.from || '', to = opts.to || '9999-12-31';
+    var shares = (opts.shares || []).filter(function(s){ return s && s.key && +s.pct > 0; });
+    var P = {}, open = 0, T = { inc:0, out:0, profit:0, draw:0, groupsIn:{}, groupsOut:{}, drawBy:{} }, allProfit = 0, allDraw = {};
+    (ledger || []).forEach(function(x){
+      var sum = +x.sum || 0, d = String(x.d || ''); if (!sum || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      var sign = x.kind === 'in' ? 1 : -1, g = ddsGroup(x), draw = !g;
+      if (draw) allDraw[x.who || 'owner'] = (allDraw[x.who || 'owner'] || 0) + sum; else allProfit += sign * sum;
+      if (d < from){ open += sign * sum; return; }
+      if (d > to) return;
+      var pr = ddsPeriodOf(d, step), b = P[pr.key] || (P[pr.key] = { key:pr.key, from:pr.from, to:pr.to, inc:0, out:0, draw:0, groupsIn:{}, groupsOut:{}, drawBy:{} });
+      [b, T].forEach(function(z){
+        if (draw){ z.draw += sum; z.drawBy[x.who || 'owner'] = (z.drawBy[x.who || 'owner'] || 0) + sum; }
+        else if (sign > 0){ z.inc += sum; z.groupsIn[g] = (z.groupsIn[g] || 0) + sum; }
+        else { z.out += sum; z.groupsOut[g] = (z.groupsOut[g] || 0) + sum; }
+      });
+    });
+    var bal = open, periods = Object.keys(P).sort().map(function(k){ var b = P[k]; b.profit = b.inc - b.out; b.open = bal; bal += b.profit - b.draw; b.close = bal; return b; });
+    T.profit = T.inc - T.out; T.open = open; T.close = bal;
+    var pctSum = shares.reduce(function(a, s){ return a + (+s.pct || 0); }, 0) || 100;
+    var split = shares.map(function(s){ var k = (+s.pct || 0) / pctSum, part = Math.round(T.profit * k), paid = T.drawBy[s.key] || 0, totalPart = Math.round(allProfit * k), totalPaid = allDraw[s.key] || 0;
+      return { key:s.key, name:s.name || '', pct:+s.pct, part:part, paid:paid, left:part - paid, totalPart:totalPart, totalPaid:totalPaid, owe:totalPart - totalPaid }; });
+    return { periods:periods, total:T, split:split, allProfit:allProfit };
+  }
+
   function plainObject(x){ return !!x && Object.prototype.toString.call(x) === '[object Object]' && !Array.isArray(x); }
 
   /* Проверка резервной копии до замены живого состояния. Отсутствующие новые коллекции дополняются,
@@ -487,7 +531,7 @@
     ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
     estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
     dateISO:dateISO, monthISO:monthISO, isDateISO:isDateISO, positiveAmount:positiveAmount, addDays:addDays, shiftMonth:shiftMonth,
-    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup,
+    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup, ddsReport:ddsReport, ddsGroup:ddsGroup, ddsPeriodOf:ddsPeriodOf, DDS_PARTNER:DDS_PARTNER,
     materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2,
     rankWorks:rankWorks, stemRu:stemRu, merge3:merge3 };
 });
