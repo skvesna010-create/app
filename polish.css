@@ -446,3 +446,4 @@ textarea{resize:vertical}
 .ddspart td .btn{margin-top:6px}
 .ddsln.ob.tot>b:first-child{text-align:left}
 .agcard{padding:10px 14px}.agpick{gap:8px;align-items:center;flex-wrap:wrap}.agpick select{max-width:100%;min-width:0}
+.qu{display:none;font-style:normal;color:var(--muted,#6b7280);font-size:12px;margin-left:4px;white-space:nowrap}.tbl .qu{display:inline}

@@ -77,6 +77,71 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
     {
+      name:'единицы измерения: у каждой строки сметы, даже если не записаны в строке',
+      find:"fld('Кол-во, ' + ln.unit, h('span', { class:'qw' }, [q, auto]), 'q')",
+      replace:"fld('Кол-во, ' + lnUnit(ln), h('span', { class:'qw' }, [q, h('em', { class:'qu', text:lnUnit(ln) }), auto]), 'q')",
+      count:1
+    },
+    {
+      name:'единицы измерения в смете для клиента',
+      find:"esc(l.unit)",
+      replace:"esc(lnUnit(l))",
+      count:1
+    },
+    {
+      name:'единицы измерения в Excel-смете',
+      find:"R.push([++n, l.name, l.unit, q,",
+      replace:"R.push([++n, l.name, lnUnit(l), q,",
+      count:2
+    },
+    {
+      name:'единицы измерения в Excel по разделам',
+      find:"SR.push([sec.name, x.r.name, x.l.name, x.l.unit,",
+      replace:"SR.push([sec.name, x.r.name, x.l.name, lnUnit(x.l),",
+      count:1
+    },
+    {
+      name:'оплата по этапам в смете — из работ этой сметы',
+      find:"var st = P.stages ? '<h2>Оплата по этапам</h2>",
+      replace:"var st = P.stages ? smetaStagesHtml(o, C) : ''; var stOld = P.stages ? '<h2>Оплата по этапам</h2>",
+      count:1
+    },
+    {
+      name:'оплата по этапам в Excel — из работ этой сметы',
+      find:"var St = [['Этап', '%', 'Сумма']].concat(o.stages.map(function(s){ return [s.name, s.pct, Math.round(C.total * s.pct / 100)]; }));",
+      replace:"stagesFromSmeta(o); var St = [['Этап', 'Что входит (работы из сметы)', '%', 'Сумма']].concat(smetaPlan(o).map(function(s){ return [s.name, s.items.map(function(i){ return i.name; }).join('; '), s.pct, s.sum]; }));",
+      count:2
+    },
+    {
+      name:'смета: функции единиц и этапов оплаты',
+      find:'/* шапка объекта: на телефоне свёрнута в одну строку */',
+      replace:`/* ---------- единица измерения строки: из строки, иначе из справочника, иначе по способу подсчёта ---------- */
+function lnUnit(l){ if (!l) return ''; if (l.unit) return l.unit; var w = l.wid && workCat(l.wid); if (w && w.unit) return w.unit; return ({ floor:'м²', ceil:'м²', wall:'м²', perim:'м.п.' })[l.geo] || (l.ty === 'm' ? 'шт' : 'шт'); }
+/* ---------- этапы оплаты из работ сметы ---------- */
+function smetaPlan(o){ var C = objCalc(o), items = [], mats = +C.mats || 0;
+  C.rooms.forEach(function(x){ (x.r.lines || []).forEach(function(l){ var v = qty(l, x.r) * lp(l, o); if (!v) return; if (l.ty === 'm'){ mats += v; return; } var w = l.wid && workCat(l.wid); items.push({ name:l.name, sum:v, code:w ? w.code : '', sec:w ? w.sec : lineSec(l), sub:w ? w.sub : '' }); }); });
+  return CRM.stagePlan(items, { total:C.total, mats:mats, matsName:C.matMode === 'checks' ? 'Черновые материалы — по чекам перед черновыми работами' : 'Черновые материалы — закупка перед черновыми работами' }); }
+function stagesTemplate(o){ var D0 = (typeof D !== 'undefined' && D && D.stages) ? D.stages.map(function(s){ return s[0]; }).join('|') : ''; var cur = (o.stages || []).map(function(s){ return s.name; }).join('|');
+  return !(o.stages || []).length || (cur === D0 && !(o.stages || []).some(function(s){ return s.done || s.paid || s.act; })); }
+/* привести этапы объекта к смете: автоматически — только пока стоят шаблонные этапы; force — по кнопке */
+function stagesFromSmeta(o, force){ if (!o || (!force && !stagesTemplate(o))) return false; var P = smetaPlan(o); if (!P.length) return false;
+  var old = {}; (o.stages || []).forEach(function(s){ old[s.name] = s; });
+  o.stages = P.map(function(p){ var x = old[p.name] || {}; return Object.assign({}, x, { id:x.id || uid(), name:p.name, pct:p.pct }); });
+  if (o.hist) logD(o, 'Этапы оплаты собраны по смете: ' + o.stages.map(function(s){ return s.name + ' ' + s.pct + '%'; }).join('; ')); save(); return true; }
+function smetaStagesHtml(o, C){ stagesFromSmeta(o); var P = smetaPlan(o); if (!P.length) return '';
+  return '<h2>Оплата по этапам</h2><table><thead><tr><th>Этап</th><th>Что входит — работы из этой сметы</th><th class="n">%</th><th class="n">Сумма, ₽</th></tr></thead><tbody>' + P.map(function(p, i){
+    var L = p.items, txt = p.key === 'mats' ? 'Материалы по списку выше' : L.slice(0, 8).map(function(x){ return esc(x.name); }).join(', ') + (L.length > 8 ? ' и ещё ' + (L.length - 8) + ' ' + (L.length - 8 === 1 ? 'работа' : L.length - 8 < 5 ? 'работы' : 'работ') : '');
+    return '<tr><td><b>' + (i + 1) + '. ' + esc(p.name) + '</b></td><td style="font-size:.85rem;color:#3d4447">' + txt + '</td><td class="n">' + String(p.pct).replace('.', ',') + '%</td><td class="n">' + num(p.sum, 0) + '</td></tr>'; }).join('') +
+    '<tr><td colspan="3"><b>Итого</b></td><td class="n"><b>' + num(C.total, 0) + '</b></td></tr></tbody></table><div class="nt" style="margin-top:4px">Этапы составлены по работам этой сметы в порядке их выполнения. Оплата — по завершении каждого этапа' + (P.some(function(p){ return p.key === 'mats'; }) ? ', материалы — перед закупкой' : '') + '.</div>'; }
+var otfStSm = OTF.stages; OTF.stages = function(w, o){ var r = otfStSm.apply(this, arguments); if (!can('smeta')) return r; var tmpl = stagesTemplate(o), P = smetaPlan(o);
+  if (P.length){ var first = w.querySelector('.card'); var box = card(null, [h('div', { class:'row' }, [h('b', { text:tmpl ? 'Этапы сейчас — общий шаблон, не по этой смете' : 'Этапы по смете' }), h('span', { class:'sp' }), btn('', tmpl ? 'Собрать этапы по смете' : 'Пересобрать по смете', tmpl ? '' : 'lt xs', function(){
+      if ((o.stages || []).some(function(s){ return s.done || s.paid; }) && !confirm('Часть этапов уже отмечена выполненной или оплаченной. Пересобрать этапы по смете? Отметки сохранятся у этапов с тем же названием.')) return; stagesFromSmeta(o, true); toast('Этапы собраны по смете'); go('obj', o.id + '|stages'); })]),
+    h('small', { class:'muted', text:'По смете: ' + P.map(function(p){ return p.name.split(':')[0] + ' — ' + rub(p.sum); }).join(' · ') })], 'smst'); if (first) first.parentNode.insertBefore(box, first.nextSibling); else w.appendChild(box); }
+  return r; };
+/* шапка объекта: на телефоне свёрнута в одну строку */`,
+      count:1
+    },
+    {
       name:'приложения договора идут подряд, без пустых половин страниц',
       find:`b.push('<div style="break-before:page"></div>' + qualityHtml(o, true) + '<div style="break-before:page"></div>' +`,
       replace:`b.push('<div class="dbrk" style="break-before:page"></div>' + qualityHtml(o, true) + '<div class="dbrk" style="break-before:page"></div>' +`,

@@ -518,6 +518,52 @@
     return { rows:L, total:T };
   }
 
+  /* ---------- этапы оплаты из самой сметы ----------
+     Работы раскладываются по технологическому порядку ремонта (по коду и разделу справочника),
+     сумма этапа = его работы из сметы; материалы — отдельным платежом перед черновыми работами;
+     скидка делится пропорционально. Сумма этапов всегда равна итогу сметы. */
+  var PHASES = ['Подготовка и демонтаж', 'Черновые инженерные работы: электрика, сантехника, вентиляция, отопление', 'Черновая отделка: перегородки, штукатурка, стяжка, гидроизоляция, окна',
+    'Плиточные и малярные работы', 'Чистовая отделка и монтаж', 'Уборка и сдача объекта'];
+  var PH_CODE = {
+    0:'DEM DMG DMX GEN ORG PRT SUR SRY',
+    1:'ECG ELM ELP ELX PNL PLM PLP PLR COL CON PVA HEA HTG HTX VEN VNT VNX WTR CUT LOW',
+    2:'WAL MSN GKL WCP PLS PST FLB FLX FCP WPF INS SND MET REP SAN WIN WNX WND BAL BLX CCP CEI',
+    3:'TIL TLN TLX FMT MOS PAT SHP DRN FIN PNT PNX PWF PCF PFF QLV EWP PEL DEC DCR WPP',
+    4:'FLC FFX FLP FLM SKR CRN STR STX CCL CLX CFL DOR DRX ELF LGT FIX APL APP FUR GLS CUR WOD WPN STN STM SMH AUT SEC OFP CMF FIR MTL',
+    5:'CLN SRV' };
+  var PH_SHORT = ['Подготовка и демонтаж', 'Черновые инженерные работы', 'Черновая отделка', 'Плиточные и малярные работы', 'Чистовая отделка и монтаж', 'Уборка и сдача объекта'];
+  var PH_OF = {}; Object.keys(PH_CODE).forEach(function(k){ PH_CODE[k].split(' ').forEach(function(c){ PH_OF[c] = +k; }); });
+  function stagePhase(code, sec, sub, name){
+    var p = String(code || '').slice(0, 3).toUpperCase(), t = (String(sec || '') + ' ' + String(sub || '') + ' ' + String(name || '')).toLowerCase();
+    if (p === 'ELE') return /финиш|рамк|розетк|выключат|светильн|люстр/.test(t) ? 4 : 1;
+    if (p === 'PLU') return /сантехприбор|техника|смесител|унитаз|раковин|ванн(?!ой)|мойк/.test(String(sub || '').toLowerCase()) ? 4 : 1;
+    if (p === 'PLX') return /штукатур|маяк|откос|геометр/.test(t) ? 2 : 1;
+    if (p === 'ACM' || p === 'ACX') return /блок|пуск|сервис/.test(String(sub || '').toLowerCase()) ? 4 : 1;
+    if (p in PH_OF) return PH_OF[p];
+    if (/демонтаж|вывоз|мусор|защит|укрыт|обмер/.test(t)) return 0;
+    if (/уборк|клининг|сдач/.test(t)) return 5;
+    if (/электр|кабел|штроб|розетк|сантех|канализ|водоснаб|трубы|вентиляц|отоплен|радиатор|кондиционер/.test(t)) return /финиш|установка (розет|выключ|смесит|унитаз|раковин)/.test(t) ? 4 : 1;
+    if (/штукатур|стяжк|перегород|кладк|гкл|гидроизол|утепл|шумоизол|окн|откос/.test(t)) return 2;
+    if (/плитк|керамогранит|мозаик|шпакл|покраск|окраск|обои|грунт|малярн/.test(t)) return 3;
+    return 4;
+  }
+  function stagePlan(items, opts){
+    opts = opts || {}; var total = Math.round(+opts.total || 0), mats = Math.round(+opts.mats || 0), G = PHASES.map(function(n, i){ return { key:'p' + i, name:n, sum:0, items:{} }; });
+    (items || []).forEach(function(x){ var v = +x.sum || 0; if (!v) return; var g = G[stagePhase(x.code, x.sec, x.sub, x.name)]; g.sum += v; g.items[x.name] = (g.items[x.name] || 0) + v; });
+    var rows = G.filter(function(g){ return g.sum > 0; }).map(function(g, i){ return { key:g.key, name:g.name, short:PH_SHORT[+g.key.slice(1)], raw:g.sum, items:Object.keys(g.items).sort(function(a, b){ return g.items[b] - g.items[a]; }).map(function(n){ return { name:n, sum:Math.round(g.items[n]) }; }) }; });
+    /* слишком маленький этап (меньше minPct от работ) объединяем со следующим, последний — с предыдущим */
+    var min = (opts.minPct == null ? 5 : +opts.minPct) / 100, worksSum = rows.reduce(function(a, r){ return a + r.raw; }, 0), merged = true;
+    while (merged && rows.length > 1){ merged = false;
+      for (var i = 0; i < rows.length; i++){ if (rows[i].raw >= worksSum * min) continue; var j = i < rows.length - 1 ? i + 1 : i - 1, a = rows[Math.min(i, j)], b = rows[Math.max(i, j)];
+        var m = { key:a.key + '+' + b.key, short:a.short + ', ' + b.short.charAt(0).toLowerCase() + b.short.slice(1), raw:a.raw + b.raw, items:a.items.concat(b.items).sort(function(x, y){ return y.sum - x.sum; }) }; m.name = m.short;
+        rows.splice(Math.min(i, j), 2, m); merged = true; break; } }
+    if (mats > 0){ var at = rows.length && rows[0].key === 'p0' ? 1 : 0; rows.splice(at, 0, { key:'mats', name:opts.matsName || 'Черновые материалы — закупка перед черновыми работами', raw:mats, items:[] }); }
+    var raw = rows.reduce(function(a, r){ return a + r.raw; }, 0); if (!raw || !total){ return rows.map(function(r){ return Object.assign(r, { sum:Math.round(r.raw), pct:0 }); }); }
+    var k = total / raw, acc = 0, accP = 0;
+    rows.forEach(function(r, i){ var last = i === rows.length - 1; r.sum = last ? total - acc : Math.round(r.raw * k); acc += r.sum; r.pct = last ? Math.round((100 - accP) * 10) / 10 : Math.round(r.sum / total * 1000) / 10; accP += r.pct; });
+    return rows;
+  }
+
   function plainObject(x){ return !!x && Object.prototype.toString.call(x) === '[object Object]' && !Array.isArray(x); }
 
   /* Проверка резервной копии до замены живого состояния. Отсутствующие новые коллекции дополняются,
@@ -552,7 +598,7 @@
     ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
     estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
     dateISO:dateISO, monthISO:monthISO, isDateISO:isDateISO, positiveAmount:positiveAmount, addDays:addDays, shiftMonth:shiftMonth,
-    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup, ddsReport:ddsReport, agentCalc:agentCalc, ddsGroup:ddsGroup, ddsPeriodOf:ddsPeriodOf, DDS_PARTNER:DDS_PARTNER,
+    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup, ddsReport:ddsReport, agentCalc:agentCalc, stagePhase:stagePhase, stagePlan:stagePlan, PHASES:PHASES, ddsGroup:ddsGroup, ddsPeriodOf:ddsPeriodOf, DDS_PARTNER:DDS_PARTNER,
     materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2,
     rankWorks:rankWorks, stemRu:stemRu, merge3:merge3 };
 });
