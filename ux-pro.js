@@ -77,11 +77,17 @@ var _sentUx = sentLink; sentLink = function(o){ var r = _sentUx.apply(this, argu
   window.DPRO_PATCHES = (window.DPRO_PATCHES || []).concat([patch]);
   window.DPRO_REPLACEMENTS = (window.DPRO_REPLACEMENTS || []).concat([
     {
+      name:'приложения договора идут подряд, без пустых половин страниц',
+      find:`b.push('<div style="break-before:page"></div>' + qualityHtml(o, true) + '<div style="break-before:page"></div>' +`,
+      replace:`b.push('<div class="dbrk" style="break-before:page"></div>' + qualityHtml(o, true) + '<div class="dbrk" style="break-before:page"></div>' +`,
+      count:1
+    },
+    {
       name:'образец договора без данных клиента и без реквизитов, с логотипом',
       find:'/* шапка объекта: на телефоне свёрнута в одну строку */',
       replace:`/* ---------- образец договора («рыба»): наш текст договора и логотип, без данных клиента, сумм, дат и реквизитов ---------- */
 /* в образце нет ни названия, ни ОПФ, ни реквизитов, ни контактов, ни имён — только логотип */
-var SAMPLE_KEEP = ['logo', 'city', 'guarantee', 'valid', 'kind', 'vat', 'nds', 'vatPct', 'ndsPct', 'tax', 'usn'];
+/* документы: деловой стандарт — Times New Roman, плотная вёрстка, без лишних разрывов страниц */\nDOC_CSS += '@page{size:A4;margin:12mm 12mm 12mm 15mm}html{font-size:13px}body{line-height:1.4}p{margin:0 0 4px}h2{margin:12px 0 4px}' + '@media print{html{font-size:9.5pt}body{line-height:1.2}p{margin:0 0 .15em;line-height:1.2}h1{font-size:12pt;margin:.2em 0 .1em}h1+.sub,.sub{margin-bottom:.4em}.row2{margin:.2em 0 .5em}h2{font-size:10pt;margin:.6em 0 .2em}table{font-size:8.5pt;margin:.2em 0 .4em}td,th{padding:2px 4px}.hd{margin-bottom:6px;padding-bottom:4px}.hd img.lgi{height:34px}.hd svg{width:32px;height:32px}.sig2{margin-top:10px}.ln2{margin-top:10px}.dbrk{break-before:auto!important;margin-top:1.2em}}' + '@media (max-width:640px){html{font-size:13px}}';\nvar SAMPLE_KEEP = ['logo', 'city', 'guarantee', 'valid', 'kind', 'vat', 'nds', 'vatPct', 'ndsPct', 'tax', 'usn'];
 function sampleContract(how){
   var keepCo = S.co, keepEnts = S.ents, keepDef = S.set.defEnt, keepRub = rub, keepMoney = money, keepNum = num, keepCO = CO, keepIsp = partyIsp, keepZak = partyZak, keepSig = sigBlock, res = null;
   var base = entCo(null), secret = [];
