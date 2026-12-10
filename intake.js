@@ -90,7 +90,7 @@
     var view = document.getElementById('view');
     if (view) view.innerHTML = '<div class="card"><h2>Не удалось загрузить CRM</h2><p>Обновите страницу. Если ошибка повторится, проверьте подключение к сети.</p></div>';
   }
-  fetch('app.js?v=dog00001', { credentials:'same-origin' }).then(function(response){
+  fetch('app.js?v=dog00002', { credentials:'same-origin' }).then(function(response){
     if (!response.ok) throw new Error('app.js: HTTP ' + response.status);
     return response.text();
   }).then(function(source){
