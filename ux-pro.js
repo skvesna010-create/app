@@ -222,11 +222,13 @@ var otfStSm = OTF.stages; OTF.stages = function(w, o){ var r = otfStSm.apply(thi
       replace:`/* ---------- образец договора («рыба»): наш текст договора и логотип, без данных клиента, сумм, дат и реквизитов ---------- */
 /* в образце нет ни названия, ни ОПФ, ни реквизитов, ни контактов, ни имён — только логотип */
 /* документы: деловой стандарт — Times New Roman, плотная вёрстка, без лишних разрывов страниц */\nDOC_CSS += '@page{size:A4;margin:12mm 12mm 12mm 15mm}html{font-size:13px}body{line-height:1.4}p{margin:0 0 4px}h2{margin:12px 0 4px}' + '@media print{html{font-size:9.5pt}body{line-height:1.2}p{margin:0 0 .15em;line-height:1.2}h1{font-size:12pt;margin:.2em 0 .1em}h1+.sub,.sub{margin-bottom:.4em}.row2{margin:.2em 0 .5em}h2{font-size:10pt;margin:.6em 0 .2em}table{font-size:8.5pt;margin:.2em 0 .4em}td,th{padding:2px 4px}.hd{margin-bottom:6px;padding-bottom:4px}.hd img.lgi{height:34px}.hd svg{width:32px;height:32px}.sig2{margin-top:10px}.ln2{margin-top:10px}.dbrk{break-before:auto!important;margin-top:1.2em}}' + '@media (max-width:640px){html{font-size:13px}}';\nvar SAMPLE_KEEP = ['logo', 'city', 'guarantee', 'valid', 'kind', 'vat', 'nds', 'vatPct', 'ndsPct', 'tax', 'usn'];
-function sampleHtml(){
+/* документ «только с логотипом»: без названия, ОПФ, реквизитов, контактов и ФИО — для образцов и для партнёров */
+function anonDoc(title, file, build, stampText){
   var keepCo = S.co, keepEnts = S.ents, keepDef = S.set.defEnt, keepRub = rub, keepMoney = money, keepNum = num, keepCO = CO, keepIsp = partyIsp, keepZak = partyZak, keepSig = sigBlock, res = null;
   var base = entCo(null), secret = [];
-  var IDK = /^(name|full|short|brand|org|phone\\d*|tel|email|mail|site|web|inn|kpp|ogrn|ogrnip|dir|dirName|fio|bank|bik|rs|ks|acc|corr|addr|jaddr|paddr|pass|passBy|reg|okpo|okved|max|tg|wa|vk|ig)$/i;
+  var IDK = /^(name|full|short|brand|org|phone\\d*|tel|email|mail|site|web|inn|kpp|ogrn|ogrnip|bank|bik|rs|ks|acc|corr|addr|jaddr|paddr|pass|passBy|reg|okpo|okved|max|tg|wa|vk|ig)$|dir|fio|boss|head|sign|ruk|chief|gen/i;
   [keepCo, base].concat(keepEnts || []).forEach(function(x){ Object.keys(x || {}).forEach(function(k){ var v = x[k]; if (IDK.test(k) && typeof v === 'string' && v.trim().length >= 4 && !/^data:/.test(v)) secret.push(v.trim()); }); });
+  secret.slice().forEach(function(t){ if (/^[А-ЯЁ][а-яё]+\\s+[А-ЯЁ][а-яё]+(\\s+[А-ЯЁ][а-яё]+)?$/.test(t)) t.split(/\\s+/).forEach(function(w){ if (w.length >= 4) secret.push(w); }); });   /* ФИО — ещё и по словам: «Ирина Александровна Постных» в любом порядке */
   function only(x){ var c = {}; SAMPLE_KEEP.forEach(function(k){ if (x && x[k] != null) c[k] = x[k]; }); c.name = ''; c.full = ''; return c; }
   try {
     S.co = only(Object.assign({}, keepCo, { logo:base.logo || keepCo.logo, kind:base.kind || keepCo.kind })); S.ents = (keepEnts || []).map(only);
@@ -234,20 +236,21 @@ function sampleHtml(){
     partyIsp = function(){ return blank('', 340) + ', именуемый(ая) в дальнейшем «Подрядчик»'; };
     partyZak = function(){ return blank('', 340) + ', именуемый(ая) в дальнейшем «Заказчик»'; };
     sigBlock = function(){ return '<div class="sig2"><div><b>Подрядчик</b><p>' + blank('', 260) + '</p><div class="ln2">____________________ / ____________________</div></div><div><b>Заказчик</b><p>' + blank('', 260) + '</p><div class="ln2">____________________ / ____________________</div></div></div>'; };
-    var cl = { id:'__sample', name:'', kind:'fl' }, o = { id:'__sample', num:'', name:'', addr:'', cid:'__sample', status:'Договор', rooms:[], stages:(D && D.stages ? D.stages.map(function(s, i){ return { id:'s' + i, name:s[0], pct:s[1] }; }) : [{ id:'s1', name:'Черновые работы', pct:40 }, { id:'s2', name:'Чистовые работы', pct:40 }, { id:'s3', name:'Сдача объекта', pct:20 }]).map(function(x){ return Object.assign({}, x, { plan:'', done:false, paid:false }); }), pays:[], contract:{ num:'____', date:'' }, start:'', end:'', disc:0, matV:2, matLines:[] };
-    S.clients.push(cl);
-    try { entCo(o); var body = contractHtml(o); docSink = function(t, html){ res = html; return html; }; docOpen('Образец договора подряда', body, 'obrazec-dogovora'); }
-    finally { S.clients.splice(S.clients.indexOf(cl), 1); }
+    entCo(null); var body = build(); docSink = function(t, html){ res = html; return html; }; docOpen(title, body, file);
   } finally { S.co = keepCo; S.ents = keepEnts; S.set.defEnt = keepDef; rub = keepRub; money = keepMoney; num = keepNum; CO = keepCO; partyIsp = keepIsp; partyZak = keepZak; sigBlock = keepSig; docSink = null; }
-  if (!res){ toast('Не получилось собрать образец'); return null; }
-  /* страховка: любые оставшиеся упоминания названия, телефона, почты, сайта и реквизитов заменяем пустой строкой */
+  if (!res){ toast('Не получилось собрать документ'); return null; }
+  /* страховка: оставшиеся упоминания названия, ФИО, телефона, почты, сайта и реквизитов — пустой строкой */
   secret.sort(function(a, b){ return b.length - a.length; }).forEach(function(t){ var e = esc(t); [t, e].forEach(function(x){ if (x && res.indexOf(x) > -1) res = res.split(x).join('<span class="bl" style="min-width:160px"></span>'); }); });
-  res = res.replace(/<title>[^<]*<\\/title>/, '<title>Образец договора подряда</title>');
+  res = res.replace(/<title>[^<]*<\\/title>/, '<title>' + esc(title) + '</title>').replace('<div class="hdc">', '<div class="hdc" style="display:none">').replace(/,\\s*для самозанятого[^)]*\\)/g, ')').replace(/\\s*\\(для самозанятого[^)]*\\)/g, '');
   res = res.replace(/<b>\\s*<\\/b>/g, '<span class="bl" style="min-width:220px"></span>').replace(/<small[^>]*>\\s*(·\\s*)?<\\/small>/g, '');
-  res = res.replace(/(<div class="bar">)/, '$1<span style="background:#fff7ed;color:#9a3412;border-radius:6px;padding:4px 8px;margin-right:8px">Образец</span>');
-  var stamp = '<div style="margin:0 0 14px;padding:8px 12px;border:1px dashed #bbb;border-radius:6px;font-size:12px;color:#555">ОБРАЗЕЦ для ознакомления. Стороны, адрес, сроки, цена и реквизиты заполняются при заключении договора.</div>';
-  res = res.replace(/(<div class="page">[\\s\\S]*?<\\/div><\\/div>)/, '$1' + stamp);
+  if (stampText){ res = res.replace(/(<div class="bar">)/, '$1<span style="background:#fff7ed;color:#9a3412;border-radius:6px;padding:4px 8px;margin-right:8px">Образец</span>');
+    res = res.replace(/(<div class="page">[\\s\\S]*?<\\/div><\\/div>)/, '$1<div style="margin:0 0 14px;padding:8px 12px;border:1px dashed #bbb;border-radius:6px;font-size:12px;color:#555">' + stampText + '</div>'); }
   return res; }
+function sampleHtml(){ var cl = { id:'__sample', name:'', kind:'fl' };
+  S.clients.push(cl);
+  try { return anonDoc('Образец договора подряда', 'obrazec-dogovora', function(){ var o = { id:'__sample', num:'', name:'', addr:'', cid:'__sample', status:'Договор', rooms:[], stages:(D && D.stages ? D.stages.map(function(s, i){ return { id:'s' + i, name:s[0], pct:s[1] }; }) : [{ id:'s1', name:'Черновые работы', pct:40 }, { id:'s2', name:'Чистовые работы', pct:40 }, { id:'s3', name:'Сдача объекта', pct:20 }]).map(function(x){ return Object.assign({}, x, { plan:'', done:false, paid:false }); }), pays:[], contract:{ num:'____', date:'' }, start:'', end:'', disc:0, matV:2, matLines:[] }; entCo(o); return contractHtml(o); },
+    'ОБРАЗЕЦ для ознакомления. Стороны, адрес, сроки, цена и реквизиты заполняются при заключении договора.'); }
+  finally { S.clients.splice(S.clients.indexOf(cl), 1); } }
 /* кнопка «Word» в окне любого документа: окно открыто программой, поэтому зовёт её сборщик .docx */
 function wordBtnAdd(html, name){ var b = '<button data-n="' + esc(name || 'Документ') + '" onclick="var n=this.dataset.n;if(window.opener&&window.opener.dproWord){this.textContent=\\'Готовлю Word…\\';var me=this;window.opener.dproWord(document.documentElement.outerHTML,n).then(function(){me.textContent=\\'Word\\'},function(e){me.textContent=\\'Word\\';alert(e.message)})}else{alert(\\'Откройте документ из программы Домилия Про, чтобы скачать Word\\')}" style="background:#2B579A;margin-right:8px">Скачать Word</button>';
   return html.replace('<button onclick="window.print()">', b + '<button onclick="window.print()">'); }

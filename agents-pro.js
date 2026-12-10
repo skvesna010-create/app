@@ -24,20 +24,21 @@ function agStage(d){ var st = d.stage; return typeof st === 'number' ? (STAGES[s
 function agentNew(){ var a = { id:uid(), name:'', kind:'realtor', phone:'', email:'', pct:5, note:'', at:today() }; agents().push(a); save(); go('agent', a.id); }
 /* ---------- агентский договор ---------- */
 function agentDealHtml(a, sample){
-  var name = sample ? blank('', 320) : '<b>' + esc(a.name || '') + '</b>' + (a.inn ? ', ИНН ' + esc(a.inn) : '');
-  var co = entCo(null), cn = co.full || co.name || '', isp = sample || !cn ? blank('', 320) + ', именуемый(ая) в дальнейшем «Компания»' : '<b>' + esc(cn) + '</b>' + (co.inn ? ', ИНН ' + esc(co.inn) : '') + (co.ogrn ? ', ' + (co.kind === 'ip' ? 'ОГРНИП ' : 'ОГРН ') + esc(co.ogrn) : '') + ', именуемое в дальнейшем «Компания»';   /* без ФИО руководителя */
+  var name = sample || !a.name ? blank('', 320) : '<b>' + esc(a.name) + '</b>';
+  var isp = blank('', 320) + ', именуемый(ая) в дальнейшем «Компания»';   /* компания — только пустая строка: без названия, ООО/ИП и ФИО */
   var P = function(n, t){ return '<p>' + n + '. ' + t + '</p>'; }, H = function(n, t){ return '<h2>' + n + '. ' + t + '</h2>'; };
   return '<h1>Агентский договор' + (sample ? ' № ____' : (a.dealNum ? ' № ' + esc(a.dealNum) : '')) + '</h1><div class="sub">о рекомендации клиентов на ремонтно-отделочные работы</div>' + cityDate(sample ? '' : (a.dealAt || '')) +
     '<p>' + isp + ', с одной стороны, и ' + name + ', именуемый(ая) в дальнейшем «Партнёр», с другой стороны, заключили настоящий договор о нижеследующем.</p>' +
     H(1, 'Предмет договора') + P('1.1', 'Партнёр рекомендует Компании клиентов, заинтересованных в ремонтно-отделочных работах (далее — Клиенты), а Компания выплачивает Партнёру вознаграждение за каждого Клиента, заключившего с Компанией договор подряда.') + P('1.2', 'Партнёр действует от своего имени, не заключает договоры и не принимает денежные средства от имени Компании.') +
     H(2, 'Передача и закрепление клиента') + P('2.1', 'Партнёр передаёт Клиента менеджеру Компании по телефону, в мессенджере или через кабинет партнёра, сообщая имя и контакт Клиента, полученные с его согласия.') + P('2.2', 'Клиент закрепляется за Партнёром с даты передачи, если ранее он не обращался в Компанию сам или от другого партнёра. Закрепление действует 6 (шесть) месяцев. О закреплении Компания сообщает Партнёру; Клиент появляется в кабинете партнёра.') +
     H(3, 'Вознаграждение') + P('3.1', 'Вознаграждение Партнёра составляет <b>от 3% до 10%</b> от суммы, фактически оплаченной Клиентом по договору подряда с Компанией, включая дополнительные соглашения. Конкретный размер вознаграждения по каждому Клиенту зависит от объёма и сложности работ, согласуется Сторонами до заключения договора подряда с Клиентом и отображается в кабинете партнёра.') + P('3.2', 'Вознаграждение начисляется по мере поступления оплат от Клиента и выплачивается в течение 10 (десяти) рабочих дней после каждой оплаты.') +
-    P('3.3', 'Если Клиент расторгает договор подряда и Компания возвращает ему деньги, вознаграждение уменьшается соразмерно возвращённой сумме.') + P('3.4', 'Партнёр — самозанятый или индивидуальный предприниматель — передаёт Компании чек или закрывающий документ на сумму выплаты. С выплат Партнёру — физическому лицу Компания удерживает НДФЛ как налоговый агент.') +
+    P('3.3', 'Если Клиент расторгает договор подряда и Компания возвращает ему деньги, вознаграждение уменьшается соразмерно возвращённой сумме.') + P('3.4', 'Выплата производится на основании закрывающих документов Партнёра в соответствии с его налоговым статусом. Налоги, обязанность по уплате которых возложена на Компанию законом, удерживаются Компанией.') +
     H(4, 'Кабинет партнёра') + P('4.1', 'Компания предоставляет Партнёру кабинет по персональной ссылке, в котором отображаются переданные Клиенты, этапы и фото работ на их объектах, начисленное и выплаченное вознаграждение. Ссылка является конфиденциальной, Партнёр не передаёт её третьим лицам.') + P('4.2', 'Данные кабинета носят информационный характер; при расхождении применяются данные бухгалтерского учёта Компании.') +
     H(5, 'Конфиденциальность') + P('5.1', 'Стороны не раскрывают третьим лицам персональные данные Клиентов, условия договоров и сведения из кабинета партнёра, за исключением случаев, предусмотренных законом.') +
     H(6, 'Срок действия') + P('6.1', 'Договор вступает в силу с даты подписания и действует бессрочно. Любая Сторона вправе расторгнуть его, уведомив другую Сторону за 14 (четырнадцать) дней.') + P('6.2', 'Вознаграждение за Клиентов, закреплённых до расторжения, выплачивается в полном объёме по мере их оплат.') +
-    H(7, 'Реквизиты и подписи Сторон') + '<div class="sig2"><div><b>Компания</b><p>' + blank('', 260) + '</p><div class="ln2">____________________ / ____________________</div></div><div><b>Партнёр</b><p>' + (sample ? blank('', 260) : esc([a.name, a.phone, a.inn ? 'ИНН ' + a.inn : ''].filter(Boolean).join(', '))) + '</p><div class="ln2">____________________ / ____________________</div></div></div>'; }
-function agentDealOpen(a, sample){ entCo(null); docOpen(sample ? 'Агентский договор — образец' : 'Агентский договор — ' + (a.name || 'партнёр'), agentDealHtml(a, sample), 'agentskij-dogovor'); }
+    H(7, 'Реквизиты и подписи Сторон') + '<div class="sig2"><div><b>Компания</b><p>' + blank('', 260) + '</p><div class="ln2">____________________ / ____________________</div></div><div><b>Партнёр</b><p>' + (sample || !a.name ? blank('', 260) : esc(a.name)) + '</p><div class="ln2">____________________ / ____________________</div></div></div>'; }
+function agentDealDoc(a, sample){ return anonDoc(sample ? 'Агентский договор — образец' : 'Агентский договор', 'agentskij-dogovor', function(){ return agentDealHtml(a, sample); }); }
+function agentDealOpen(a, sample){ var html = agentDealDoc(a, sample); if (html) docWin(wordBtnAdd(html, sample ? 'Агентский договор — образец' : 'Агентский договор'), 'agentskij-dogovor'); }
 /* ---------- кабинет партнёра ---------- */
 function agUrl(a){ return location.origin + location.pathname.replace(/[^\\/]*$/, '') + 'partner.html#p.' + a.cab.id + '.' + a.cab.key; }
 function agData(a){ var K = agCalc(a), by = {}; K.r.rows.forEach(function(x){ by[x.oid] = x; }); var mg = a.mgr && byId(S.crew, a.mgr);
@@ -49,12 +50,12 @@ function agData(a){ var K = agCalc(a), by = {}; K.r.rows.forEach(function(x){ by
     leads:K.leads.map(function(d){ return { n:String((client(d.cid) || {}).name || d.name || '').split(/\\s+/)[0] || 'Клиент', st:agStage(d), at:d.at || d.created || '' }; }),
     pays:K.pays.map(function(p){ return [p.d, p.sum, p.num]; }), tot:K.r.total,
     docs:[['agent', 'Агентский договор'], ['sample', 'Образец договора с клиентом']] }; }
-function agSig(a){ var d = agData(a); delete d.upd; return JSON.stringify(d); }
+function agSig(a){ var d = agData(a); delete d.upd; d.dv = 3; return JSON.stringify(d); }   /* dv — версия документов: при изменении текстов кабинеты переопубликуются сами */
 function agPut(a, rel, text){ return encT(a.cab.key, text, true).then(function(t){ return REMOTE.put('c/' + a.cab.id + (rel ? '/' + rel : '') + '.txt', t, 'кабинет партнёра'); }); }
 function agPublish(a, quiet){
   if (!REMOTE.ready()) return Promise.reject(new Error('Кабинеты не подключены — Компания → «Сервер и кабинеты»'));
   if (!a.cab) a.cab = { id:b64u(rnd(9)), key:b64u(rnd(16)), ph:{} }; a.cab.ph = a.cab.ph || {};
-  var d = agData(a), sig = agSig(a), docs = [['d/agent', function(){ var x = null; docSink = function(t, html){ x = html; return html; }; try { entCo(null); docOpen('Агентский договор', agentDealHtml(a, false), 'agent'); } finally { docSink = null; } return x; }],
+  var d = agData(a), sig = agSig(a), docs = [['d/agent', function(){ return agentDealDoc(a, false); }],
     ['d/sample', function(){ return typeof sampleHtml === 'function' ? sampleHtml() : null; }]];
   var chain = agPut(a, '', JSON.stringify(d));
   docs.forEach(function(x){ chain = chain.then(function(){ var html = x[1](); if (html) return agPut(a, x[0], html); }); });
@@ -115,6 +116,7 @@ var vObjAg = V.obj; V.obj = function(w, a){ vObjAg(w, a); var o = byId(S.objs, S
   inner.appendChild(h('div', { class:'row agpick' }, [h('small', { class:'muted', text:'Партнёр (риелтор/дизайнер):' }), agPicker(x, function(){ if (x.agent) o.agent = x.agent; else { delete o.agent; S.deals.forEach(function(d){ if (d.oid === o.id) delete d.agent; }); } go('obj', a); }), ag ? (function(){ var pi = h('input', { type:'number', min:'0', max:'20', step:'0.5', value:o.agentPct != null && o.agentPct !== '' ? o.agentPct : '', placeholder:(+ag.pct || 0) + '%', style:'width:70px', title:'Свой процент для этого объекта' }); pi.onchange = function(){ o.agentPct = pi.value === '' ? '' : +pi.value; save(); }; return pi; })() : null, ag ? h('a', { href:'#', text:'кабинет →', onclick:function(e){ e.preventDefault(); go('agent', ag.id); } }) : null])); };
 (function(){ function add(L){ var ids = L.map(function(it){ return it[0]; }); if (ids.indexOf('agents') > -1) return; var i = ids.indexOf('clients'); L.splice(i > -1 ? i + 1 : L.length, 0, ['agents', 'team', 'Партнёры']); }
   if (typeof NAV2 !== 'undefined') NAV2.forEach(function(g){ if (g[2].some(function(it){ return it[0] === 'crm'; })) add(g[2]); }); NAV.forEach(function(g){ if (g[1].some(function(it){ return it[0] === 'crm'; })) add(g[1]); }); })();
+setTimeout(function(){ try { if (S.agents && S.agents.length) agAuto(); } catch(e){} }, 6000);
 VPERM.agents = 'money'; VPERM.agent = 'money'; NAVHL.agent = 'agents';
 `;
 
