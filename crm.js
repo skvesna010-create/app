@@ -463,6 +463,7 @@
     if (x.cat === 'Зарплата') return 'Зарплаты';
     if (x.cat === 'Материалы') return 'Материалы';
     if (x.cat === 'Субподряд') return 'Субподряд';
+    if (x.cat === 'Агентское вознаграждение') return 'Вознаграждения риелторам и дизайнерам';
     return x.oid ? 'Прочие расходы по объектам' : 'Общие: ' + (x.cat || 'Прочее');
   }
   function isoD(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -504,6 +505,19 @@
     return { periods:periods, total:T, split:split, allProfit:allProfit, allFull:allFull, allEarn:allEarn, allSalPaid:allSalPaid, base:full ? 'full' : 'cash' };
   }
 
+  /* ---------- партнёры (риелторы, дизайнеры): вознаграждение ----------
+     rows: [{ oid, total, inc, pct }], pays: [{ oid, sum }]. Вознаграждение копится по мере оплаты клиента:
+     earned = pct × оплачено клиентом; по договору = pct × сумма договора; к выплате = earned − выплачено. */
+  function agentCalc(rows, pays){
+    var paid = {}; (pays || []).forEach(function(p){ var k = p.oid || ''; paid[k] = (paid[k] || 0) + (+p.sum || 0); });
+    var T = { total:0, inc:0, plan:0, earned:0, paid:0, due:0 }, L = (rows || []).map(function(r){
+      var pct = Math.max(0, +r.pct || 0) / 100, plan = Math.round((+r.total || 0) * pct), earned = Math.round(Math.min(+r.inc || 0, +r.total || +r.inc || 0) * pct), pd = paid[r.oid] || 0;
+      var x = { oid:r.oid, pct:+r.pct || 0, total:Math.round(+r.total || 0), inc:Math.round(+r.inc || 0), plan:plan, earned:earned, paid:pd, due:earned - pd };
+      T.total += x.total; T.inc += x.inc; T.plan += plan; T.earned += earned; T.paid += pd; return x; });
+    var other = paid[''] || 0; T.paid += other; T.due = T.earned - T.paid; T.unlinked = other;
+    return { rows:L, total:T };
+  }
+
   function plainObject(x){ return !!x && Object.prototype.toString.call(x) === '[object Object]' && !Array.isArray(x); }
 
   /* Проверка резервной копии до замены живого состояния. Отсутствующие новые коллекции дополняются,
@@ -513,7 +527,7 @@
       return { ok:false, error:'В файле нет корректного справочника работ и материалов' };
     var data;
     try { data = JSON.parse(JSON.stringify(input)); } catch(e){ return { ok:false, error:'Не удалось прочитать структуру копии' }; }
-    var collections = ['clients', 'deals', 'objs', 'crew', 'stock', 'gexp', 'log', 'tasks', 'depts', 'mreq', 'suppliers', 'orders', 'ents', 'feed', 'days', 'adj'];
+    var collections = ['clients', 'deals', 'objs', 'crew', 'stock', 'gexp', 'log', 'tasks', 'depts', 'mreq', 'suppliers', 'orders', 'ents', 'feed', 'days', 'adj', 'agents'];
     var skipped = 0;
     function records(list){ return list.filter(function(x){ var ok = plainObject(x); if (!ok) skipped++; return ok; }); }
     data.cat.works = records(data.cat.works);
@@ -538,7 +552,7 @@
     ruleKey:ruleKey, planRules:planRules, reminders:reminders, intake:intake, objectsSummary:objectsSummary, estimateAudit:estimateAudit,
     estimateSectionName:estimateSectionName, estimateSections:estimateSections, fieldsChanged:fieldsChanged,
     dateISO:dateISO, monthISO:monthISO, isDateISO:isDateISO, positiveAmount:positiveAmount, addDays:addDays, shiftMonth:shiftMonth,
-    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup, ddsReport:ddsReport, ddsGroup:ddsGroup, ddsPeriodOf:ddsPeriodOf, DDS_PARTNER:DDS_PARTNER,
+    stockBalance:stockBalance, stockSummary:stockSummary, cashLedger:cashLedger, normalizeBackup:normalizeBackup, ddsReport:ddsReport, agentCalc:agentCalc, ddsGroup:ddsGroup, ddsPeriodOf:ddsPeriodOf, DDS_PARTNER:DDS_PARTNER,
     materialSuggestions:materialSuggestions, materialQty:materialQty, materialTotals:materialTotals, roundUp2:roundUp2,
     rankWorks:rankWorks, stemRu:stemRu, merge3:merge3 };
 });

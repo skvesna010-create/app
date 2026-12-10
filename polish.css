@@ -445,3 +445,4 @@ textarea{resize:vertical}
 .ddsper .tw,.ddscrew .tw{overflow-x:auto}
 .ddspart td .btn{margin-top:6px}
 .ddsln.ob.tot>b:first-child{text-align:left}
+.agcard{padding:10px 14px}.agpick{gap:8px;align-items:center;flex-wrap:wrap}.agpick select{max-width:100%;min-width:0}
