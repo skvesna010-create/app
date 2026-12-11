@@ -458,3 +458,7 @@ body.cview .sms-r,body.cview .paywarn,body.cview .tot .sep,body.cview .tot .sep~
 .lns.tbl .lf.q input{width:72px!important}
 .lns.tbl .usel{max-width:68px;width:68px;flex:none}
 .lns.tbl .qw{flex-wrap:nowrap}
+/* попросить отзыв после сдачи */
+.revcard{border-left:3px solid #F5B400}
+.revcard .row{align-items:center;gap:12px}
+.revcard .revt{display:flex;flex-direction:column;gap:2px}
