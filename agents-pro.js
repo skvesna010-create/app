@@ -122,13 +122,13 @@ VPERM.agents = 'money'; VPERM.agent = 'money'; NAVHL.agent = 'agents';
 /* ================= ОТЗЫВЫ: попросить отзыв после сдачи объекта ================= */
 var REV_GIS = 'https://2gis.ru/ekaterinburg/firm/70000001118789671/tab/reviews';
 var REV_TXT = '{hello} Спасибо, что доверили нам ремонт. Если всё понравилось, оставьте, пожалуйста, короткий отзыв — это займёт минуту и очень нам поможет:\\n{links}\\nБудем благодарны и за рекомендации друзьям и знакомым. {company}';
-function revLinks(){ var L = []; if (S.co.ymaps) L.push('Яндекс Карты: ' + S.co.ymaps); L.push('2ГИС: ' + (S.co.gis || REV_GIS)); return L.join('\\n'); }
+var REV_YA = 'https://yandex.ru/maps/org/110806363157/reviews/';
+function revLinks(){ return ['Яндекс: ' + (S.co.ymaps || REV_YA), '2ГИС: ' + (S.co.gis || REV_GIS)].join('\\n'); }
 function revText(o){ var nm = firstName(client(o.cid).name || ''); if (/клиент/i.test(nm)) nm = '';
   return (S.set.revTxt || REV_TXT).split('{hello}').join(nm ? nm + ', здравствуйте!' : 'Здравствуйте!').split('{links}').join(revLinks()).split('{company}').join('Ваша команда «' + (S.co.name || 'Домилия') + '»'); }
 function revDlg(o, back){ var c = client(o.cid), ta = h('textarea', { rows:'9', style:'width:100%' }); ta.value = revText(o);
   var box = dlg('Попросить отзыв', [
     h('p', { class:'muted', text:'Клиент: ' + (c.name || '—') + (c.phone ? ' · ' + c.phone : '') + '. Текст можно поправить перед отправкой.' }), ta,
-    !S.co.ymaps ? h('p', { class:'muted sm', text:'Ссылка на Яндекс Карты не указана — добавьте её в «Компания → Настройки», поле «Ссылка на отзывы в Яндекс Картах».' }) : null,
     h('div', { class:'row' }, [h('button', { class:'btn', text:'Отправить в ' + chName(chOf(c)), onclick:function(){ sendMsg(c, ta.value); o.revAt = today(); logC(c, 'Попросили отзыв на картах'); save(); box.remove(); if (back) back(); } }),
       h('button', { class:'btn lt', text:'Скопировать', onclick:function(){ copy(ta.value, 'текст'); } })])]); }
 var vObjRev = V.obj; V.obj = function(w, a){ vObjRev(w, a); var o = byId(S.objs, String(a || '').split('|')[0]); if (!o || o.status !== 'Сдан' || !(can('money') || lvl('crm') === 'all')) return; var tab = String(a || '').split('|')[1] || ''; if (tab && tab !== 'smeta' && tab !== 'client') return; if (w.querySelector('.revcard')) return;
@@ -143,7 +143,7 @@ var vObjRev = V.obj; V.obj = function(w, a){ vObjRev(w, a); var o = byId(S.objs,
     {
       name:'отзывы: в кабинете клиента по умолчанию ссылка на 2ГИС',
       find:"rv:{ ym:S.co.ymaps || '', gis:S.co.gis || '' }",
-      replace:"rv:{ ym:S.co.ymaps || '', gis:S.co.gis || 'https://2gis.ru/ekaterinburg/firm/70000001118789671/tab/reviews' }",
+      replace:"rv:{ ym:S.co.ymaps || 'https://yandex.ru/maps/org/110806363157/reviews/', gis:S.co.gis || 'https://2gis.ru/ekaterinburg/firm/70000001118789671/tab/reviews' }",
       count:1
     },
     {
