@@ -5035,8 +5035,14 @@ function oksDesign(){ if (!S || !S.objs || S.oksDesign) return false; var o = S.
   if (!S.tasks.some(function(x){ return x.pk === 'design:' + o.id; })) S.tasks.push({ id:uid(), type:'payment', note:'Оплатить дизайнеру 15 000 ₽ за дизайн-проект (Оксана) — до начала работ. Расход компании: категория «Дизайн-проект», не зарплата мастерам', due:'2026-12-17', time:'', who:me0.id || '', oid:o.id, did:'', done:false, at:new Date().toISOString(), by:'', pk:'design:' + o.id });
   S.oksDesign = 1; try { logA('Оксана: дизайн-проект в подарок; дело — оплатить дизайнеру 15 000 ₽ до 17.12'); } catch(e){}
   save(); return true; }
-catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); return n; }; }
+/* Оксана: в PDF-смете каждая строка округлена до рубля — подгоняем три объёма в ванной, чтобы итог в программе и в договоре был ровно 525 000 ₽ */
+function oksRound(){ if (!S || !S.objs || S.oksRound) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o) return false; var r = (o.rooms || []).filter(function(x){ return x.name === 'Ванная'; })[0]; if (!r || !(r.lines || []).length) return false;
+  var F = { 'Очистка и грунтование стен и основания пола':[27.68, 3322], 'Обмазочная гидроизоляция стен с обработкой углов':[23.38, 19172], 'Сверление плитки для крепления потолочного профиля':[9.07, 7710] };
+  r.lines.forEach(function(l){ var f = F[l.name]; if (f && Math.abs(+l.qty - f[0]) < 1e-9 && +l.price) l.qty = f[1] / +l.price; });
+  S.oksRound = 1; save(); return true; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
