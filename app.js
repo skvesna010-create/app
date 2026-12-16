@@ -4991,8 +4991,14 @@ function oksImport(){ if (!S || !S.objs || S.oksImp) return false; var byCode = 
     R.L.forEach(function(x){ var w = byCode[x[0]]; r.lines.push({ id:uid(), wid:w ? w.id : '', name:x[1], unit:x[2], price:x[4], mprice:w ? (w.mprice || 0) : 0, geo:'', qty:x[3], manual:!w, who:'', done:false }); added++; }); });
   S.oksImp = 1; if (added) try { logA('Смета Оксаны (проект № 7924479) внесена: ' + added + ' работ, 525 000 ₽'); } catch(e){}
   save(); return added > 0; }
-catPatch(); oksImport();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); return n; }; }
+/* закрываемся каждую пятницу: оплата и акты — еженедельно по пятницам, по умолчанию для компании и у Оксаны (один раз; дальше можно менять вручную) */
+function payFri(){ if (!S || !S.set) return false; var ch = false;
+  if (!S.payFri1){ S.set.payDef = 'fri'; S.payFri1 = 1; ch = true; try { logA('Порядок оплаты по умолчанию: еженедельно по пятницам, по акту'); } catch(e){} }
+  if (!S.payFriOks){ var o = (S.objs || []).filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+    if (o){ o.pay = 'fri'; var d = typeof dealOfObj === 'function' ? dealOfObj(o) : null; if (d) d.pay = 'fri'; S.payFriOks = 1; ch = true; } }
+  if (ch) save(); return ch; }
+catPatch(); oksImport(); payFri();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
