@@ -3081,7 +3081,7 @@ function tabSmeta(w, o, totBox, refreshTot){
     btn('pdf', payKind(o) === 'fri' ? 'Акт за неделю (пятница)' : 'Акт выполненных работ за период', 'lt', function(){ docSink = null; makeDoc('period', o); }),
     btn('pdf', 'Акт сверки: оплачено и к оплате', 'lt', function(){ docSink = null; makeDoc('sverka', o); }), btn('link', 'Ссылка для клиента', 'lt', function(){ go('obj', o.id + '|client'); }),
     h('small', { class:'muted', style:'margin-top:8px', text:'Мастерам и закупка' }),
-    btn('pdf', payKind(o) === 'fri' ? 'Зарплата мастерам за неделю' : 'Ведомость зарплаты мастерам', 'lt', function(){ mpayDoc(o); }), btn('xls', 'Задание мастерам — Excel', 'lt', function(){ xlsMasters(o); }), btn('cart', 'Закупка материалов — Excel', 'lt', function(){ xlsBuy(o); }),
+    btn('pdf', 'Смета мастерам — PDF', 'lt', function(){ mSmetaDoc(o); }), btn('pdf', payKind(o) === 'fri' ? 'Зарплата мастерам за неделю' : 'Ведомость зарплаты мастерам', 'lt', function(){ mpayDoc(o); }), btn('xls', 'Задание мастерам — Excel', 'lt', function(){ xlsMasters(o); }), btn('cart', 'Закупка материалов — Excel', 'lt', function(){ xlsBuy(o); }),
     btn('', 'Все документы объекта →', 'lt', function(){ go('obj', o.id + '|docs'); }),
     h('small', { class:'muted', text:payText(o) })])]));
   /* версии */
@@ -5644,6 +5644,19 @@ function periodAct(o){ var K = ctr(o), last = K.lastAct || o.start || '', f = { 
       '<p>Работы осмотрены Заказчиком в порядке Приложения №3 к договору. Замечания: ' + (f.note ? '<b>' + esc(f.note) + '</b>' : blank('', 420) + ' (если замечаний нет — «нет»)') + '.</p>' +
       '<p>Работы, по которым есть замечания, оплачиваются после их устранения (п. 9.3 договора). Остальные Работы подлежат оплате в порядке раздела 4 договора.</p>' + sigBlock(cl), 'akt-' + o.num + '-' + K.actN); }); }
 /* ведомость зарплаты мастерам за период: работы, отмеченные «Готово», по каждому мастеру; по умолчанию — неделя до пятницы */
+/* смета для мастеров: все работы с их ставками и суммами (без цен клиента); можно на одного мастера */
+function mSmetaDoc(o){ var f = { who:'' }, ids = {};
+  allLines(o, function(l){ return !l.ty; }).forEach(function(x){ if (x[1].who) ids[x[1].who] = 1; });
+  var opts = [['', 'Все работы (вся смета)']].concat(Object.keys(ids).map(function(k){ return [k, 'Только ' + (crewName(k) || 'мастер')]; }));
+  pick('Смета мастерам', [field('Для кого', sel(f, 'who', opts)), h('small', { class:'muted', text:'Цены клиента в смету не попадут — только ставки мастерам и суммы.' })], function(){
+    var tot = 0, n = 0, html = '<h1>Смета работ для мастеров</h1><div class="c">объект № ' + o.num + ' · ' + esc(o.addr || o.name) + (f.who ? ' · ' + esc(crewName(f.who)) : '') + ' · ' + ldate(today()) + '</div>';
+    (o.rooms || []).forEach(function(r){ var L = (r.lines || []).filter(function(l){ return !l.ty && (!f.who || l.who === f.who); }); if (!L.length) return; var rs = 0;
+      html += '<h3>' + esc(r.name) + '</h3><table><tr><th>№</th><th>Работа</th><th>Мастер</th><th>Ед.</th><th class="n">Кол-во</th><th class="n">Ставка, ₽</th><th class="n">Сумма, ₽</th></tr>' +
+        L.map(function(l, i){ var q = qty(l, r), m = Math.round(lineLabor(l, q, o)); rs += m; n++; return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.name) + (l.done ? ' ✓' : '') + '</td><td>' + esc(l.who ? crewName(l.who) : '—') + '</td><td>' + esc(l.unit || '') + '</td><td class="n">' + num(q) + '</td><td class="n">' + num(q ? Math.round(m / q) : +l.mprice || 0) + '</td><td class="n">' + num(m) + '</td></tr>'; }).join('') +
+        '<tr><td colspan="6"><b>Итого: ' + esc(r.name) + '</b></td><td class="n"><b>' + num(rs) + '</b></td></tr></table>'; tot += rs; });
+    if (!n) return toast('В смете нет работ' + (f.who ? ' у этого мастера' : ''));
+    html += '<p style="margin-top:14px">Всего по смете мастерам: <b>' + money(tot) + '</b>.</p><p>Оплата — еженедельно по пятницам за работы, принятые прорабом («✓» — уже выполнено). Объёмы уточняются по факту выполнения.</p><p>Ознакомлен: ____________________   Дата: ____________</p>';
+    docOpen('Смета мастерам · объект № ' + o.num, html, 'smeta-masteram-' + o.num); }); }
 function weekMon(d){ var x = new Date((d || today()) + 'T12:00:00'), w = x.getDay() || 7; x.setDate(x.getDate() - w + 1); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
 function mpayDoc(o){ var K = ctr(o), f = { from:K.lastMpay ? addDaysIso(K.lastMpay, 1) : weekMon(), to:today() };
   pick('Зарплата мастерам за период', [h('div', { class:'grid2' }, [field('С', inp(f, 'from', 'date')), field('По', inp(f, 'to', 'date'))]), h('small', { class:'muted', text:'В ведомость попадут строки сметы, отмеченные «Готово» в эти даты, с мастером и его ставкой. Строки без мастера — отдельным списком.' })], function(){
