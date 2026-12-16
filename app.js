@@ -5714,7 +5714,7 @@ function packBox(o){ o.pack = o.pack || { contract:1, smeta:1, graph:1, pd:1, ke
   var two = h('input', { type:'checkbox', style:'flex:none;width:18px;height:18px' }); two.checked = !!P.two; two.onchange = function(){ P.two = two.checked ? 1 : 0; save(); };
   return h('div', { class:'col', style:'gap:6px' }, [h('small', { class:'muted', text:'Пакет на подписание' })].concat(rows).concat([
     h('label', { class:'chk', style:'margin:2px 0' }, [two, h('span', { text:'Печатать по 2 экземпляра (вам и заказчику)' })]),
-    btn('pdf', 'Распечатать пакет одним файлом', '', function(){ packPrint(o); }), btn('send', 'Отправить заказчику на подпись', 'lt', function(){ packSend(o); })])); }
+    btn('pdf', 'Распечатать пакет одним файлом', '', function(){ packPrint(o); }), btn('file', 'Скачать пакет в Word', 'lt', function(){ packWord(o); }), btn('send', 'Отправить заказчику на подпись', 'lt', function(){ packSend(o); })])); }
 function packKinds(o){ var P = o.pack || {}; return PACK.filter(function(d){ return P[d[0]]; }).map(function(d){ return d[0]; }); }
 function packCapture(o, kinds){ var out = []; return kinds.reduce(function(pr, k){ return pr.then(function(){ return captureDoc(k, o).then(function(r){ out.push(r); }); }); }, Promise.resolve()).then(function(){ return out; }); }
 /* стили каждого документа — только внутри его блока, чтобы смета и договор в одном файле выглядели как по отдельности */
@@ -5735,6 +5735,10 @@ function packPrint(o){ var K = packKinds(o); if (!K.length) return toast('Отм
     var url = URL.createObjectURL(new Blob([html], { type:'text/html;charset=utf-8' })), w = window.open(url, '_blank');
     if (!w){ download('paket-' + o.num + '.html', html, 'text/html;charset=utf-8'); toast('Окно заблокировано — пакет скачан файлом'); }
     setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); logA('№' + o.num + ': пакет документов на печать (' + L.length + ')'); }); }
+function packWord(o){ var K = packKinds(o); if (!K.length) return toast('Отметьте документы'); if (!window.dproWordPack) return toast('Модуль Word не загрузился — обновите страницу');
+  var cl = client(o.cid), nm = 'Документы ' + (cl && cl.name && !/^новый клиент/i.test(cl.name) ? cl.name + ' ' : '') + '№' + o.num + ' от ' + fdate(docDay(o));
+  packCapture(o, K).then(function(L){ if (!L.length) return; toast('Готовлю Word…'); return window.dproWordPack(L.map(function(r){ return r.html; }), nm).then(function(fn){ toast('Скачан файл «' + fn + '»'); logA('№' + o.num + ': пакет документов в Word (' + L.length + ')'); }); })
+    .catch(function(e){ toast(e.message || String(e)); }); }
 function packSend(o){ var K = packKinds(o); if (!K.length) return toast('Отметьте документы');
   if (!REMOTE.ready()) return toast('Сначала подключите постоянный кабинет: Компания → «Постоянный кабинет клиента»');
   if (!confirm('Отправить в кабинет заказчика на подпись: ' + K.map(function(k){ return PACK.filter(function(d){ return d[0] === k; })[0][1]; }).join(', ') + '?')) return;

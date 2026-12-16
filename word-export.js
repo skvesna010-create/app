@@ -13,7 +13,7 @@
 
   function dataUrlBytes(u){ var b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
   function imgToPng(src, h){ return new Promise(function(ok){ var im = new Image(); im.onload = function(){ var k = h / (im.naturalHeight || h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round((im.naturalWidth || h) * k * 3)); c.height = Math.round(h * 3); var x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height); ok({ data:dataUrlBytes(c.toDataURL('image/png')), w:Math.round(c.width / 3), h:h }); }; im.onerror = function(){ ok(null); }; im.src = src; }); }
-  function logoOf(doc){ var img = doc.querySelector('.hd img'), svg = doc.querySelector('.hd svg');
+  function logoOf(doc){ var img = doc.querySelector('.hd img, header img'), svg = doc.querySelector('.hd svg, header svg');
     if (img && img.getAttribute('src')) return imgToPng(img.getAttribute('src'), 34);
     if (svg){ var vb = (svg.getAttribute('viewBox') || '0 0 100 100').split(/[\s,]+/).map(Number), c = svg.cloneNode(true); c.setAttribute('width', vb[2] || 100); c.setAttribute('height', vb[3] || 100); var s = c.outerHTML; if (!/xmlns=/.test(s)) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'); return imgToPng('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s), 34); }
     return Promise.resolve(null); }
@@ -52,7 +52,7 @@
     function block(el, OUT, st, al){
       if (el.nodeType === 3){ if (el.nodeValue.trim()){ var s = doc.createElement('span'); s.textContent = el.nodeValue; var p0 = para(s, { st:st, al:al }); if (p0) OUT.push(p0); } return; }
       if (el.nodeType !== 1) return; var tg = el.tagName.toLowerCase(), cls = el.classList, sty = el.getAttribute('style') || '';
-      if (tg === 'script' || tg === 'style') return;
+      if (tg === 'script' || tg === 'style' || tg === 'header' || cls.contains('bar')) return;   /* шапка документа уже в колонтитуле Word */
       if (/break-before:\s*page/.test(sty) && !el.textContent.trim()){ OUT.push(new D.Paragraph({ children:[], spacing:{ before:120, after:0 } })); return; }
       if (tg === 'h1'){ OUT.push(new D.Paragraph({ children:runs(el, { b:true, sz:PT(12), caps:true }), alignment:D.AlignmentType.CENTER, spacing:{ before:60, after:20 }, keepNext:true })); return; }
       if (tg === 'h2' || tg === 'h3'){ OUT.push(new D.Paragraph({ children:runs(el, { b:true, sz:PT(BASE), caps:tg === 'h2' }), alignment:D.AlignmentType.CENTER, spacing:{ before:140, after:40 }, keepNext:true })); return; }
@@ -74,22 +74,22 @@
     return out;
   }
 
-  /* html — полный документ программы; name — имя файла без расширения */
-  window.dproWord = function(html, name){
-    return loadLib().then(function(D){
-      var doc = new DOMParser().parseFromString(html, 'text/html');
-      return logoOf(doc).then(function(logo){
+  /* один документ программы → секция Word со своей шапкой (логотип, контакты) */
+  function section(D, html){ var doc = new DOMParser().parseFromString(html, 'text/html');
+    return logoOf(doc).then(function(logo){
         var hdKids = [];
         if (logo) hdKids.push(new D.Paragraph({ children:[new D.ImageRun({ type:'png', data:logo.data, transformation:{ width:logo.w, height:logo.h } })], border:{ bottom:{ style:D.BorderStyle.SINGLE, size:12, color:'00B47E', space:4 } }, spacing:{ after:60, line:240, lineRule:D.LineRuleType ? D.LineRuleType.AUTO : undefined } }));
-        var contacts = doc.querySelector('.hdc'); if (contacts && contacts.textContent.trim()){ var t = [].map.call(contacts.children, function(c){ return c.textContent.trim(); }).filter(Boolean).join(' · '); if (t) hdKids.push(new D.Paragraph({ children:[new D.TextRun({ text:t, font:'Arial', size:PT(8), color:'5E666A' })], alignment:D.AlignmentType.RIGHT })); }
+        var contacts = doc.querySelector('.hdc, header .ph'); if (contacts && contacts.textContent.trim()){ var t = [].map.call(contacts.children, function(c){ return c.textContent.trim(); }).filter(Boolean).join(' · '); if (t) hdKids.push(new D.Paragraph({ children:[new D.TextRun({ text:t, font:'Arial', size:PT(8), color:'5E666A' })], alignment:D.AlignmentType.RIGHT })); }
         var children = build(D, doc, logo);
-        var d = new D.Document({ creator:'Домилия Про', title:name || 'Документ', styles:{ default:{ document:{ run:{ font:FONT, size:PT(BASE) }, paragraph:{ spacing:{ line:240 } } } } },
-          sections:[{ properties:{ page:{ size:{ width:MM(210), height:MM(297) }, margin:{ top:MM(24), bottom:MM(14), left:MM(15), right:MM(12), header:MM(8), footer:MM(6) } } },
-            headers:hdKids.length ? { default:new D.Header({ children:hdKids }) } : undefined,
-            footers:{ default:new D.Footer({ children:[new D.Paragraph({ alignment:D.AlignmentType.RIGHT, children:[new D.TextRun({ children:['Стр. ', D.PageNumber.CURRENT, ' из ', D.PageNumber.TOTAL_PAGES], font:FONT, size:PT(8), color:'777777' })] })] }) },
-            children:children }] });
-        return D.Packer.toBlob(d);
-      }).then(function(blob){ var a = document.createElement('a'), fn = String(name || 'Документ').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120).replace(/[.\s]+$/, '') + '.docx'; a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000); return fn; });
-    });
-  };
+        return { properties:{ page:{ size:{ width:MM(210), height:MM(297) }, margin:{ top:MM(24), bottom:MM(14), left:MM(15), right:MM(12), header:MM(8), footer:MM(6) } } },
+          headers:hdKids.length ? { default:new D.Header({ children:hdKids }) } : undefined,
+          footers:{ default:new D.Footer({ children:[new D.Paragraph({ alignment:D.AlignmentType.RIGHT, children:[new D.TextRun({ children:['Стр. ', D.PageNumber.CURRENT, ' из ', D.PageNumber.TOTAL_PAGES], font:FONT, size:PT(8), color:'777777' })] })] }) },
+            children:children }; }); }
+  function save(D, secs, name){ var d = new D.Document({ creator:'Домилия Про', title:name || 'Документ', styles:{ default:{ document:{ run:{ font:FONT, size:PT(BASE) }, paragraph:{ spacing:{ line:240 } } } } }, sections:secs });
+    return D.Packer.toBlob(d).then(function(blob){ var a = document.createElement('a'), fn = String(name || 'Документ').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120).replace(/[.\s]+$/, '') + '.docx'; a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000); return fn; });
+    }
+  /* html — полный документ программы; name — имя файла без расширения */
+  window.dproWord = function(html, name){ return loadLib().then(function(D){ return section(D, html).then(function(sc){ return save(D, [sc], name); }); }); };
+  /* несколько документов (пакет на подписание) — одним файлом, каждый с новой страницы и со своей шапкой */
+  window.dproWordPack = function(list, name){ return loadLib().then(function(D){ return list.reduce(function(pr, html){ return pr.then(function(acc){ return section(D, html).then(function(sc){ acc.push(sc); return acc; }); }); }, Promise.resolve([])).then(function(secs){ return save(D, secs, name); }); }); };
 })();
