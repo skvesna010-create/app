@@ -3414,6 +3414,7 @@ function docOpen(titleText, body, fileName){
 }
 /* дата документов объекта: если у объекта задана «Дата договора и документов», документы на сегодня получают её */
 var DOC_O = null;
+function objLabel(o){ var a = (o.addr || '').trim(), n = (o.name || '').trim(); if (/^новый клиент/i.test(n) || n === a) n = ''; return a && n ? a + ' — ' + n : (a || n || '—'); }
 function docDay(o){ o = o || DOC_O; return o && o.docDate ? o.docDate : today(); }
 function cityDate(d){ if (DOC_O && DOC_O.docDate && d === today()) d = DOC_O.docDate; return '<div class="row2"><span>г. ' + esc(S.co.city || 'Екатеринбург') + '</span><span>' + ldate(d) + '</span></div>'; }
 function worksTable(rows, o, withTot){ var t = 0, n = 0; var h2 = '<table><tr><th>№</th><th>Наименование работ</th><th>Ед.</th><th class="n">Кол-во</th><th class="n">Цена, ₽</th><th class="n">Сумма, ₽</th></tr>' + rows.map(function(x){ var q = qty(x[1], x[0]), s = q * lp(x[1], o); t += s; return '<tr><td class="c">' + (++n) + '</td><td>' + esc(x[1].name) + (x[0].name ? ' <small>(' + esc(x[0].name) + ')</small>' : '') + '</td><td class="c">' + esc(x[1].unit) + '</td><td class="n">' + num(q) + '</td><td class="n">' + num(lp(x[1], o), 0) + '</td><td class="n">' + num(s, 0) + '</td></tr>'; }).join('') + (withTot !== false ? '<tr class="tot"><td colspan="5">Итого</td><td class="n">' + num(t, 0) + '</td></tr>' : '') + '</table>'; return { html:h2, sum:t }; }
@@ -3546,7 +3547,7 @@ function pdfClient(o, P){
   var html = '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Смета №' + o.num + ' — ' + esc(c.name) + '</title><style>' + css + '</style></head><body>' +
     '<div class="bar"><b>Смета №' + o.num + '. Чтобы сохранить PDF: «Печать» → принтер «Сохранить как PDF»</b><button onclick="window.print()">Печать / PDF</button></div><div class="page">' +
     '<header>' + logoHtml(co) + '<div class="co">' + (co.logo ? '' : '<b>' + esc(co.name.toUpperCase()) + '</b>') + '</div><div class="ph">' + (co.phone ? '<b>' + esc(co.phone) + '</b>' : '') + '<small>' + esc([co.email, co.site].filter(Boolean).join(' · ')) + '</small>' + (co.full ? '<small class="lgl">' + esc((/^(ИП|ООО|АО|Самозанят)/i.test(co.full) ? '' : co.kind === 'ip' ? 'ИП ' : co.kind === 'sz' ? 'Самозанятый ' : '') + co.full + (co.inn ? ' · ИНН ' + co.inn : '')) + '</small>' : '') + '</div></header>' +
-    '<h1>Смета №' + o.num + ' на ремонт</h1><div class="meta"><div>Заказчик: <b>' + esc(cname(c)) + '</b></div><div>Дата: <b>' + fdate(docDay(o)) + '</b></div><div>Объект: <b>' + esc(o.addr || o.name) + '</b></div><div>Площадь пола: <b>' + num(C.area, 1) + ' м²</b></div></div>' +
+    '<h1>Смета №' + o.num + ' на ремонт</h1><div class="meta"><div>Заказчик: <b>' + esc(cname(c)) + '</b></div><div>Дата: <b>' + fdate(docDay(o)) + '</b></div><div>Объект: <b>' + esc(objLabel(o)) + '</b></div><div>Площадь пола: <b>' + num(C.area, 1) + ' м²</b></div></div>' +
     body + mt + tot + st + '<div class="note">' + esc(co.note) + ' Гарантия на работы — ' + esc(co.guarantee) + '. Смета действительна ' + esc(co.valid) + ' дней.</div>' + (P.sig ? '<div class="sig"><div>Исполнитель: ' + esc(co.full) + '</div><div>Заказчик: ' + esc(c.name) + '</div></div>' : '') + '</div></body></html>';
   if (docSink){ var sk = docSink; docSink = null; return sk('Смета №' + o.num, html); }
   var url = URL.createObjectURL(new Blob([html], { type:'text/html;charset=utf-8' }));
@@ -5051,8 +5052,11 @@ function oksMat(){ if (!S || !S.objs || S.oksMat) return false; var o = S.objs.f
 /* Оксана: дата договора и всех документов — 18.12.2026 */
 function oksDocDate(){ if (!S || !S.objs || S.oksDocDate) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
   if (!o) return false; o.docDate = '2026-12-18'; ctr(o).date = '2026-12-18'; S.oksDocDate = 1; save(); return true; }
-catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); return n; }; }
+/* Оксана: понятное название объекта вместо «Новый клиент» */
+function oksName(){ if (!S || !S.objs || S.oksName) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o) return false; if (!o.name || /^новый клиент/i.test(o.name) || /^оксан/i.test(o.name) || o.name === (o.addr || '')) o.name = 'Ремонт двух санузлов и плитка на балконе'; S.oksName = 1; save(); return true; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
@@ -5713,10 +5717,21 @@ function packBox(o){ o.pack = o.pack || { contract:1, smeta:1, graph:1, pd:1, ke
     btn('pdf', 'Распечатать пакет одним файлом', '', function(){ packPrint(o); }), btn('send', 'Отправить заказчику на подпись', 'lt', function(){ packSend(o); })])); }
 function packKinds(o){ var P = o.pack || {}; return PACK.filter(function(d){ return P[d[0]]; }).map(function(d){ return d[0]; }); }
 function packCapture(o, kinds){ var out = []; return kinds.reduce(function(pr, k){ return pr.then(function(){ return captureDoc(k, o).then(function(r){ out.push(r); }); }); }, Promise.resolve()).then(function(){ return out; }); }
+/* стили каждого документа — только внутри его блока, чтобы смета и договор в одном файле выглядели как по отдельности */
+function cssScope(css, p){ var out = '', i = 0;
+  function close(j){ var d = 0; for (var k = j; k < css.length; k++){ if (css[k] === '{') d++; else if (css[k] === '}'){ d--; if (!d) return k; } } return css.length - 1; }
+  while (i < css.length){ var j = css.indexOf('{', i); if (j < 0) break; var sel = css.slice(i, j).trim(), k = close(j);
+    if (/^@(media|supports)/.test(sel)) out += sel + '{' + cssScope(css.slice(j + 1, k), p) + '}';
+    else if (sel.charAt(0) === '@') out += sel + css.slice(j, k + 1);
+    else out += sel.split(',').map(function(x){ x = x.trim(); if (/^(html|body|:root)$/.test(x)) return p; if (/^(html|body)\b/.test(x)) return p + x.replace(/^(html|body)/, ''); return p + ' ' + x; }).join(',') + css.slice(j, k + 1);
+    i = k + 1; }
+  return out; }
 function packPrint(o){ var K = packKinds(o); if (!K.length) return toast('Отметьте документы');
-  packCapture(o, K).then(function(L){ if (!L.length) return; var head = L[0].html.slice(0, L[0].html.indexOf('<body>') + 6), n = (o.pack || {}).two ? 2 : 1, pages = [];
-    for (var c = 0; c < n; c++) L.forEach(function(r){ var a = r.html.indexOf('<div class="page">'), b = r.html.lastIndexOf('</body>'); pages.push(r.html.slice(a, b)); });
-    var html = head + '<div class="bar"><b>Пакет документов · объект №' + o.num + ' · ' + L.length + ' док.' + (n > 1 ? ' × 2 экз.' : '') + ' — «Печать» → «Сохранить как PDF»</b><button onclick="window.print()">Печать / PDF</button></div>' + pages.join('<div style="break-before:page;page-break-before:always"></div>') + '</body></html>';
+  packCapture(o, K).then(function(L){ if (!L.length) return; var n = (o.pack || {}).two ? 2 : 1, parts = [], k = 0;
+    for (var c = 0; c < n; c++) L.forEach(function(r){ var h0 = r.html, cs = (h0.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '', a = h0.indexOf('<div class="page">'), b = h0.lastIndexOf('</body>'), cls = 'pk' + (k++);
+      parts.push('<style>' + cssScope(cs, '.' + cls) + '</style><div class="' + cls + '">' + h0.slice(a, b) + '</div>'); });
+    var html = '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Пакет документов · объект №' + o.num + '</title><style>body{margin:0;background:#fff;font-family:"Times New Roman",serif}.pkbar{position:sticky;top:0;background:#16191B;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:5;font-family:Arial,sans-serif}.pkbar button{background:#00B47E;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer}@media print{.pkbar{display:none}}</style></head><body>' +
+      '<div class="pkbar"><b>Пакет документов · объект №' + o.num + ' · ' + L.length + ' док.' + (n > 1 ? ' × 2 экз.' : '') + ' — «Печать» → «Сохранить как PDF»</b><button onclick="window.print()">Печать / PDF</button></div>' + parts.join('<div style="break-before:page;page-break-before:always"></div>') + '</body></html>';
     var url = URL.createObjectURL(new Blob([html], { type:'text/html;charset=utf-8' })), w = window.open(url, '_blank');
     if (!w){ download('paket-' + o.num + '.html', html, 'text/html;charset=utf-8'); toast('Окно заблокировано — пакет скачан файлом'); }
     setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); logA('№' + o.num + ': пакет документов на печать (' + L.length + ')'); }); }
@@ -5775,6 +5790,7 @@ DOCS.push(['warn', 'Предупреждение Заказчика (ст. 716)'
 DOCS.forEach(function(d){ if (d[0] === 'contract') d[2] = 'Основной договор с приложениями №3 и №4'; });
 makeDoc = (function(f){ return function(kind, o){
   DOC_O = o || null;
+  if (o){ var K0 = ctr(o); if (!K0.num) K0.num = o.num + '/' + (o.docDate || today()).slice(2, 4); if (o.docDate && !K0.date) K0.date = o.docDate; }
   if (['contract', 'quality', 'memo', 'period', 'matrep', 'warn'].indexOf(kind) > -1) DOCX = { oid:o.id, k:kind, t:Date.now() };
   if (kind === 'contract'){ var K = ctr(o); if (o.docDate && K.date !== o.docDate){ K.date = o.docDate; save(); } if (!K.date){ K.date = today(); save(); } var cn = '№ ' + K.num + ' от ' + ldate(K.date); entCo(o); return docOpen('Договор подряда ' + cn, contractHtml(o), 'dogovor-' + o.num); }
   if (kind === 'quality'){ entCo(o); return docOpen('Требования к качеству и порядок приёмки', qualityHtml(o, false), 'kachestvo-' + o.num); }
