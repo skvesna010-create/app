@@ -5011,8 +5011,20 @@ function mp60(){ if (!S || !S.cat || S.mp60) return false; var n = 0, nl = 0;
   (S.objs || []).forEach(function(o){ if (o.status === 'Сдан' || o.status === 'Отказ') return; (o.rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){ if (l.ty || +l.mprice > 0) return; l.mprice = Math.round((+l.price || 0) * 0.6); nl++; }); }); });
   S.set.mpPct = 60; S.mp60 = 1; try { logA('Ставки мастерам 60% от цены: справочник — ' + n + ' работ, открытые сметы — ' + nl + ' строк'); } catch(e){}
   save(); return true; }
-catPatch(); oksImport(); payFri(); mp60();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); return n; }; }
+/* Оксана: срок — месяц с пятницы 18.12.2026 по 18.01.2027; работы по порядку ремонта, этап за этапом, длительность — по объёму работ этапа */
+function oksDates(){ if (!S || !S.objs || S.oksDates) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o || !(o.rooms || []).some(function(r){ return (r.lines || []).length; })) return false;
+  var ST = '2026-12-18', EN = '2027-01-18', days = 32, P = typeof CRM !== 'undefined' && CRM.stagePhase ? CRM.stagePhase : function(){ return 3; };
+  if (!o.start) o.start = ST; if (!o.end) o.end = EN;
+  var G = {}; schedItems(o).forEach(function(x){ var w = typeof workCat === 'function' ? workCat(x.l.wid) : null, ph = P(w ? w.code : '', w ? w.sec : '', w ? w.sub : '', x.l.name), v = qty(x.l, x.r) * (+x.l.price || 0); (G[ph] = G[ph] || { v:0, L:[] }).v += v; G[ph].L.push(x.l); });
+  var keys = Object.keys(G).map(Number).sort(function(a, b){ return a - b; }), tot = keys.reduce(function(a, k){ return a + G[k].v; }, 0) || 1, d = 0;
+  keys.forEach(function(k, i){ var len = i === keys.length - 1 ? days - d : Math.max(2, Math.round(days * G[k].v / tot)), s0 = addDaysIso(ST, d), e0 = addDaysIso(ST, Math.min(days, d + len) - 1);
+    G[k].L.forEach(function(l){ if (!l.s) l.s = s0; if (!l.e) l.e = e0; }); d = Math.min(days - 1, d + len); });
+  try { syncStagePlans(o); } catch(e){}
+  S.oksDates = 1; try { logA('Оксана: срок работ ' + fdate(o.start) + ' — ' + fdate(o.end) + ', график расставлен по этапам'); } catch(e){}
+  save(); return true; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
