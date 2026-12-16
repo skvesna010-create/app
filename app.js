@@ -5024,8 +5024,19 @@ function oksDates(){ if (!S || !S.objs || S.oksDates2) return false; var o = S.o
   (o.stages || []).forEach(function(st){ if (!st.manual) st.plan = ''; }); try { syncStagePlans(o); } catch(e){}
   S.oksDates2 = 1; try { logA('Оксана: срок работ ' + fdate(o.start) + ' — ' + fdate(o.end) + ' (1–8 января не работаем), график расставлен по этапам'); } catch(e){}
   save(); return true; }
-catPatch(); oksImport(); payFri(); mp60(); oksDates();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); return n; }; }
+/* Оксана: дизайн-проект в подарок (0 ₽ в смете, без зарплаты мастерам); дизайнеру 15 000 ₽ платит компания до начала работ — дело на 17.12 */
+function oksDesign(){ if (!S || !S.objs || S.oksDesign) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o || !(o.rooms || []).some(function(r){ return (r.lines || []).length; })) return false;
+  var r = o.rooms.filter(function(x){ return (x.lines || []).length; })[0];
+  if (!allLines(o).some(function(x){ return /дизайн-проект/i.test(x[1].name || ''); })) r.lines.unshift({ id:uid(), wid:'', name:'Дизайн-проект двух санузлов — в подарок', unit:'компл', price:0, mprice:0, cost:0, geo:'', qty:1, manual:true, who:'', done:false, gift:1 });
+  var t = 'Дизайн-проект санузлов — в подарок. Срок работ: 18.12.2026 — 25.01.2027. Оплата — еженедельно по пятницам, по акту выполненных работ.';
+  if (!/дизайн-проект/i.test(o.cmt || '')) o.cmt = (o.cmt ? o.cmt + '\n' : '') + t;
+  S.tasks = S.tasks || []; var me0 = typeof me === 'function' ? (me() || {}) : {};
+  if (!S.tasks.some(function(x){ return x.pk === 'design:' + o.id; })) S.tasks.push({ id:uid(), type:'payment', note:'Оплатить дизайнеру 15 000 ₽ за дизайн-проект (Оксана) — до начала работ. Расход компании: категория «Дизайн-проект», не зарплата мастерам', due:'2026-12-17', time:'', who:me0.id || '', oid:o.id, did:'', done:false, at:new Date().toISOString(), by:'', pk:'design:' + o.id });
+  S.oksDesign = 1; try { logA('Оксана: дизайн-проект в подарок; дело — оплатить дизайнеру 15 000 ₽ до 17.12'); } catch(e){}
+  save(); return true; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
