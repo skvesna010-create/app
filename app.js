@@ -5011,18 +5011,18 @@ function mp60(){ if (!S || !S.cat || S.mp60) return false; var n = 0, nl = 0;
   (S.objs || []).forEach(function(o){ if (o.status === 'Сдан' || o.status === 'Отказ') return; (o.rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){ if (l.ty || +l.mprice > 0) return; l.mprice = Math.round((+l.price || 0) * 0.6); nl++; }); }); });
   S.set.mpPct = 60; S.mp60 = 1; try { logA('Ставки мастерам 60% от цены: справочник — ' + n + ' работ, открытые сметы — ' + nl + ' строк'); } catch(e){}
   save(); return true; }
-/* Оксана: срок 18.12.2026 — 25.01.2027; новогодние 1–8 января не работаем; работы по порядку ремонта, этап за этапом, длительность — по объёму работ этапа */
-function oksDates(){ if (!S || !S.objs || S.oksDates2) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+/* Оксана: срок 18.12.2026 — 25.01.2027; каникулы 31.12–10.01 не работаем; работы по порядку ремонта, этап за этапом, длительность — по объёму работ этапа */
+function oksDates(){ if (!S || !S.objs || S.oksDates3) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
   if (!o || !(o.rooms || []).some(function(r){ return (r.lines || []).length; })) return false;
   var ST = '2026-12-18', EN = '2027-01-25', D = [], P = typeof CRM !== 'undefined' && CRM.stagePhase ? CRM.stagePhase : function(){ return 3; };
-  for (var t = ST; t <= EN; t = addDaysIso(t, 1)) if (!(t >= '2027-01-01' && t <= '2027-01-08')) D.push(t);
+  for (var t = ST; t <= EN; t = addDaysIso(t, 1)) if (!(t >= '2026-12-31' && t <= '2027-01-10')) D.push(t);
   o.start = ST; o.end = EN;
   var G = {}; schedItems(o).forEach(function(x){ var w = typeof workCat === 'function' ? workCat(x.l.wid) : null, ph = P(w ? w.code : '', w ? w.sec : '', w ? w.sub : '', x.l.name), v = qty(x.l, x.r) * (+x.l.price || 0); (G[ph] = G[ph] || { v:0, L:[] }).v += v; G[ph].L.push(x.l); });
   var keys = Object.keys(G).map(Number).sort(function(a, b){ return a - b; }), tot = keys.reduce(function(a, k){ return a + G[k].v; }, 0) || 1, n = D.length, d = 0;
   keys.forEach(function(k, i){ var len = i === keys.length - 1 ? n - d : Math.max(2, Math.round(n * G[k].v / tot)), i0 = Math.min(n - 1, d), i1 = Math.min(n - 1, d + len - 1);
     G[k].L.forEach(function(l){ l.s = D[i0]; l.e = D[i1]; }); d = Math.min(n - 1, d + len); });
   (o.stages || []).forEach(function(st){ if (!st.manual) st.plan = ''; }); try { syncStagePlans(o); } catch(e){}
-  S.oksDates2 = 1; try { logA('Оксана: срок работ ' + fdate(o.start) + ' — ' + fdate(o.end) + ' (1–8 января не работаем), график расставлен по этапам'); } catch(e){}
+  S.oksDates3 = 1; try { logA('Оксана: срок работ ' + fdate(o.start) + ' — ' + fdate(o.end) + ' (31 декабря — 10 января не работаем), график расставлен по этапам'); } catch(e){}
   save(); return true; }
 /* Оксана: дизайн-проект в подарок (0 ₽ в смете, без зарплаты мастерам); дизайнеру 15 000 ₽ платит компания до начала работ — дело на 17.12 */
 function oksDesign(){ if (!S || !S.objs || S.oksDesign) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
@@ -5337,7 +5337,9 @@ save = (function(f){ var busy = 0; return function(){ f.apply(this, arguments); 
 /* ================= Порядок оплаты: по актам этапов, аванс + этапы, еженедельно по пятницам, по числам месяца (10 и 20) — с переносом с выходных и праздников ================= */
 var PAYK = [['stage', 'По актам этапов, без аванса'], ['avans', 'Аванс + по этапам'], ['fri', 'Еженедельно по пятницам, по акту'], ['dates', 'По числам месяца (10 и 20), по акту']];
 var HOLI = ['01-01', '01-02', '01-03', '01-04', '01-05', '01-06', '01-07', '01-08', '02-23', '03-08', '05-01', '05-09', '06-12', '11-04'];
-function isOff(dt){ var w = dt.getUTCDay(); return w === 0 || w === 6 || HOLI.indexOf(dt.toISOString().slice(5, 10)) > -1; }
+/* переносы выходных по постановлениям правительства: нерабочие будни конкретного года */
+var HOLI_Y = ['2026-01-09', '2026-12-31', '2027-11-05', '2027-12-31'];
+function isOff(dt){ var w = dt.getUTCDay(), iso = dt.toISOString(); return w === 0 || w === 6 || HOLI.indexOf(iso.slice(5, 10)) > -1 || HOLI_Y.indexOf(iso.substring(0, 10)) > -1; }
 function d0(s){ return new Date(s + 'T12:00:00Z'); }
 function ds(dt){ return dt.toISOString().slice(0, 10); }
 function prevWork(dt){ var x = new Date(dt); while (isOff(x)) x.setUTCDate(x.getUTCDate() - 1); return x; }
