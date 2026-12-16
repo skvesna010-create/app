@@ -3075,7 +3075,15 @@ function tabSmeta(w, o, totBox, refreshTot){
     h('div', { class:'grid2' }, [field('Наценка на работы, %', inp(o, 'wm', 'number', oS), 'срочность, сложность'), field('Наценка на материалы, %', inp(o, 'mm', 'number', oS, { placeholder:String(S.set.markup) }), 'пусто — ' + S.set.markup + '% из справочника')]),
     h('div', { class:'grid2' }, [field('Скидка', inp(o, 'disc', 'number', oS)), field('В чём', sel(o, 'discType', [['pct', '%'], ['rub', '₽']], oS))]),
     h('div', { class:'grid2' }, [field('На что', sel(o, 'discOn', [['all', 'на всё'], ['works', 'на работы'], ['mats', 'на материалы']], oS)), field('Причина', inp(o, 'discWhy', 'text', oS, { placeholder:'постоянному клиенту' }))])]));
-  side.appendChild(card('Документы', [h('div', { class:'col' }, [btn('pdf', 'Смета клиенту — PDF', '', function(){ pdfDialog(o); }), btn('xls', 'Смета клиенту — Excel', 'lt', function(){ xlsClient(o); }), btn('xls', 'Задание мастерам — Excel', 'lt', function(){ xlsMasters(o); }), btn('cart', 'Закупка материалов — Excel', 'lt', function(){ xlsBuy(o); }), btn('link', 'Ссылка для клиента', 'lt', function(){ go('obj', o.id + '|client'); })])]));
+  side.appendChild(card('Документы', [h('div', { class:'col' }, [
+    h('small', { class:'muted', text:'Клиенту' }),
+    btn('pdf', 'Смета клиенту — PDF', '', function(){ pdfDialog(o); }), btn('pdf', 'Договор подряда', 'lt', function(){ docSink = null; makeDoc('contract', o); }),
+    btn('pdf', payKind(o) === 'fri' ? 'Акт за неделю (пятница)' : 'Акт выполненных работ за период', 'lt', function(){ docSink = null; makeDoc('period', o); }),
+    btn('pdf', 'Акт сверки: оплачено и к оплате', 'lt', function(){ docSink = null; makeDoc('sverka', o); }), btn('link', 'Ссылка для клиента', 'lt', function(){ go('obj', o.id + '|client'); }),
+    h('small', { class:'muted', style:'margin-top:8px', text:'Мастерам и закупка' }),
+    btn('pdf', payKind(o) === 'fri' ? 'Зарплата мастерам за неделю' : 'Ведомость зарплаты мастерам', 'lt', function(){ mpayDoc(o); }), btn('xls', 'Задание мастерам — Excel', 'lt', function(){ xlsMasters(o); }), btn('cart', 'Закупка материалов — Excel', 'lt', function(){ xlsBuy(o); }),
+    btn('', 'Все документы объекта →', 'lt', function(){ go('obj', o.id + '|docs'); }),
+    h('small', { class:'muted', text:payText(o) })])]));
   /* версии */
   o.vers = o.vers || [];
   side.appendChild(card('Версии сметы', [o.vers.length ? h('div', { class:'col' }, o.vers.slice().reverse().map(function(v){ return h('div', { class:'tm' }, [h('div', {}, [h('b', { text:v.name }), h('small', { text:fdate(v.at) + ' · ' + rub(v.total) })]), btn('', 'Вернуть', 'lt xs', function(){ if (!confirm('Вернуть смету к версии «' + v.name + '»? Текущее состояние сохраню отдельной версией.')) return; o.vers.push({ name:'Перед возвратом', at:new Date().toISOString(), total:Math.round(objCalc(o).total), rooms:clone(o.rooms) }); o.rooms = clone(v.rooms); save(); go('obj', o.id); })]); })) : empty('Сохраняйте версию перед торгом с клиентом — можно вернуться.'),
@@ -3438,7 +3446,7 @@ function tabDocs(w, o){
     h('h4', { text:'Заказчик' }), clientFields(cl, function(){ go('obj', o.id + '|docs'); }),
     miss.length ? h('div', { class:'hint y' }, [h('div', { html:'Не заполнено: <b>' + miss.join(', ') + '</b>. В документах будут пустые строки для ручного заполнения.' }), miss.some(function(m){ return /исполнител|самозанят/.test(m); }) ? h('div', { class:'row', style:'margin-top:8px' }, [btn('gear', 'Заполнить реквизиты компании', 'lt xs', function(){ go('company', 'ents'); })]) : null]) : h('div', { class:'hint g', text:'Все данные для документов заполнены.' })]));
   var g = h('div', { class:'docg' });
-  var DGR = [['До начала работ', ['contract', 'smeta', 'graph', 'quality', 'gost', 'memo', 'measure', 'pd', 'keys', 'items']], ['Во время ремонта', ['hidden', 'period', 'stage', 'matrep', 'extra', 'warn', 'receipt']], ['Сдача объекта', ['protocol', 'final', 'guarantee', 'sverka']], ['Если что-то пошло не так', ['dmgact', 'dmgdeal', 'cancel']]], dk = {};
+  var DGR = [['До начала работ', ['contract', 'smeta', 'graph', 'quality', 'gost', 'memo', 'measure', 'pd', 'keys', 'items']], ['Во время ремонта', ['hidden', 'period', 'mpay', 'stage', 'matrep', 'extra', 'warn', 'receipt']], ['Сдача объекта', ['protocol', 'final', 'guarantee', 'sverka']], ['Если что-то пошло не так', ['dmgact', 'dmgdeal', 'cancel']]], dk = {};
   DOCS.forEach(function(d){ dk[d[0]] = d; });
   DGR.forEach(function(gr){ var list = gr[1].map(function(k){ var d = dk[k]; delete dk[k]; return d; }).filter(Boolean); if (gr === DGR[DGR.length - 1]) Object.keys(dk).forEach(function(k){ list.push(dk[k]); }); if (!list.length) return; g.appendChild(h('div', { class:'docgh', text:gr[0] }));
   list.forEach(function(d){ g.appendChild(h('div', { class:'docw' }, [h('button', { class:'docb', onclick:function(){ docSink = null; makeDoc(d[0], o); } }, [ic('pdf'), h('div', {}, [h('b', {}, [d[1], o.docEd && o.docEd[d[0]] ? h('span', { class:'dedb', title:'Текст изменён вручную ' + fdate(o.docEd[d[0]].at), text:'✎ изменён' }) : null]), h('small', { text:d[2] })])]), h('button', { class:'docc', title:'Отправить в кабинет клиента' + (SIGN_KINDS.indexOf(d[0]) > -1 ? ' на подпись' : ''), onclick:function(){ docToCab(d[0], o); } }, [ic('sign'), h('span', { text:'В кабинет' })])])); }); });
@@ -5629,6 +5637,24 @@ function periodAct(o){ var K = ctr(o), last = K.lastAct || o.start || '', f = { 
       '<p>Стоимость Работ по настоящему акту — <b>' + money(tb.sum) + '</b>.</p>' +
       '<p>Работы осмотрены Заказчиком в порядке Приложения №3 к договору. Замечания: ' + (f.note ? '<b>' + esc(f.note) + '</b>' : blank('', 420) + ' (если замечаний нет — «нет»)') + '.</p>' +
       '<p>Работы, по которым есть замечания, оплачиваются после их устранения (п. 9.3 договора). Остальные Работы подлежат оплате в порядке раздела 4 договора.</p>' + sigBlock(cl), 'akt-' + o.num + '-' + K.actN); }); }
+/* ведомость зарплаты мастерам за период: работы, отмеченные «Готово», по каждому мастеру; по умолчанию — неделя до пятницы */
+function weekMon(d){ var x = new Date((d || today()) + 'T12:00:00'), w = x.getDay() || 7; x.setDate(x.getDate() - w + 1); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+function mpayDoc(o){ var K = ctr(o), f = { from:K.lastMpay ? addDaysIso(K.lastMpay, 1) : weekMon(), to:today() };
+  pick('Зарплата мастерам за период', [h('div', { class:'grid2' }, [field('С', inp(f, 'from', 'date')), field('По', inp(f, 'to', 'date'))]), h('small', { class:'muted', text:'В ведомость попадут строки сметы, отмеченные «Готово» в эти даты, с мастером и его ставкой. Строки без мастера — отдельным списком.' })], function(){
+    var rows = allLines(o, function(l){ if (!l.done || l.ty) return false; var d = l.doneAt || ''; if (!d) return !K.lastMpay; return (!f.from || d >= f.from) && (!f.to || d <= f.to); });
+    if (!rows.length) return toast('За эти даты нет работ, отмеченных «Готово»');
+    var by = {}, order = [];
+    rows.forEach(function(x){ var r = x[0], l = x[1], k = l.who || '-', q = qty(l, r), m = Math.round(lineLabor(l, q, o)); if (!by[k]){ by[k] = { n:k === '-' ? 'Мастер не назначен' : (crewName(k) || 'Мастер'), L:[], s:0 }; order.push(k); } by[k].L.push([r, l, q, m]); by[k].s += m; });
+    order.sort(function(a, b){ return a === '-' ? 1 : b === '-' ? -1 : 0; });
+    var all = 0, html = '<h1>Ведомость оплаты работ мастерам</h1><div class="c">объект № ' + o.num + ' · ' + esc(o.addr || o.name) + ' · за период с ' + ldate(f.from) + ' по ' + ldate(f.to) + '</div>';
+    order.forEach(function(k){ var g = by[k]; if (k !== '-') all += g.s;
+      html += '<h3>' + esc(g.n) + '</h3><table><tr><th>№</th><th>Помещение</th><th>Работа</th><th>Ед.</th><th class="n">Кол-во</th><th class="n">Ставка, ₽</th><th class="n">Сумма, ₽</th></tr>' +
+        g.L.map(function(x, i){ return '<tr><td>' + (i + 1) + '</td><td>' + esc(x[0].name) + '</td><td>' + esc(x[1].name) + '</td><td>' + esc(x[1].unit || '') + '</td><td class="n">' + num(x[2]) + '</td><td class="n">' + num(x[2] ? Math.round(x[3] / x[2]) : 0) + '</td><td class="n">' + num(x[3]) + '</td></tr>'; }).join('') +
+        '<tr><td colspan="6"><b>Итого ' + esc(g.n) + '</b></td><td class="n"><b>' + num(g.s) + '</b></td></tr></table>' + (k === '-' ? '<p><i>Назначьте мастеров на эти работы в смете («Расставить»), чтобы они вошли в расчёт.</i></p>' : '<p>Получил: ____________________ / ' + esc(g.n) + ' /   Дата: ____________</p>'); });
+    html += '<p style="margin-top:14px">Всего к выплате мастерам за период: <b>' + money(all) + '</b>' + (by['-'] ? ' (без работ, где мастер не назначен)' : '') + '.</p>' + (all ? '' : '<p><i>Ставки мастерам по этим работам не заданы (0 ₽). Задайте «Ставку мастеру» в справочнике работ или у строки сметы.</i></p>') + '<p>Выдал: ____________________   Дата: ____________</p>';
+    K.lastMpay = f.to; save();
+    docOpen('Зарплата мастерам · объект № ' + o.num, html, 'zarplata-' + o.num + '-' + f.to); }); }
+DOCS.push(['mpay', 'Зарплата мастерам за период', 'По пятницам: выполненные работы каждого мастера и сумма к выплате']);
 function addDaysIso(d, n){ var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
 /* отчёт о закупке материалов (режим «по чекам») */
 function matReport(o){ var K = ctr(o), f = { from:o.matRepAt ? addDaysIso(o.matRepAt, 1) : (o.start || ''), to:today() };
@@ -5662,6 +5688,7 @@ makeDoc = (function(f){ return function(kind, o){
   if (kind === 'quality'){ entCo(o); return docOpen('Требования к качеству и порядок приёмки', qualityHtml(o, false), 'kachestvo-' + o.num); }
   if (kind === 'memo'){ entCo(o); return docOpen('Памятка по эксплуатации отделки', memoHtml(o, false), 'pamyatka-' + o.num); }
   if (kind === 'period'){ entCo(o); return periodAct(o); }
+  if (kind === 'mpay') return mpayDoc(o);
   if (kind === 'matrep'){ entCo(o); if (matMode(o) !== 'checks') return toast('Отчёт нужен в режиме «Закупаем мы по чекам + %». Режим материалов — во вкладке «Документы».'); return matReport(o); }
   if (kind === 'warn'){ entCo(o); return warnDoc(o); }
   return f.apply(this, arguments); }; })(makeDoc);
