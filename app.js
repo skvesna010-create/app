@@ -3076,8 +3076,9 @@ function tabSmeta(w, o, totBox, refreshTot){
     h('div', { class:'grid2' }, [field('Скидка', inp(o, 'disc', 'number', oS)), field('В чём', sel(o, 'discType', [['pct', '%'], ['rub', '₽']], oS))]),
     h('div', { class:'grid2' }, [field('На что', sel(o, 'discOn', [['all', 'на всё'], ['works', 'на работы'], ['mats', 'на материалы']], oS)), field('Причина', inp(o, 'discWhy', 'text', oS, { placeholder:'постоянному клиенту' }))])]));
   side.appendChild(card('Документы', [h('div', { class:'col' }, [
-    h('small', { class:'muted', text:'Клиенту' }),
-    btn('pdf', 'Смета клиенту — PDF', '', function(){ pdfDialog(o); }), btn('pdf', 'Договор подряда', 'lt', function(){ docSink = null; makeDoc('contract', o); }),
+    packBox(o),
+    h('small', { class:'muted', style:'margin-top:8px', text:'По ходу работ' }),
+    btn('pdf', 'Смета клиенту — PDF', 'lt', function(){ pdfDialog(o); }),
     btn('pdf', payKind(o) === 'fri' ? 'Акт за неделю (пятница)' : 'Акт выполненных работ за период', 'lt', function(){ docSink = null; makeDoc('period', o); }),
     btn('pdf', 'Акт сверки: оплачено и к оплате', 'lt', function(){ docSink = null; makeDoc('sverka', o); }), btn('link', 'Ссылка для клиента', 'lt', function(){ go('obj', o.id + '|client'); }),
     h('small', { class:'muted', style:'margin-top:8px', text:'Мастерам и закупка' }),
@@ -5041,8 +5042,11 @@ function oksRound(){ if (!S || !S.objs || S.oksRound) return false; var o = S.ob
   var F = { 'Очистка и грунтование стен и основания пола':[27.68, 3322], 'Обмазочная гидроизоляция стен с обработкой углов':[23.38, 19172], 'Сверление плитки для крепления потолочного профиля':[9.07, 7710] };
   r.lines.forEach(function(l){ var f = F[l.name]; if (f && Math.abs(+l.qty - f[0]) < 1e-9 && +l.price) l.qty = f[1] / +l.price; });
   S.oksRound = 1; save(); return true; }
-catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); return n; }; }
+/* Оксана: материалы, сантехнику, технику и стекло приобретает заказчик (так в её смете) — в договоре раздел «Материалы» по варианту «закупает заказчик» */
+function oksMat(){ if (!S || !S.objs || S.oksMat) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o) return false; if (!o.matMode) o.matMode = 'client'; S.oksMat = 1; save(); return true; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
@@ -5691,6 +5695,34 @@ function mSmetaDoc(o){ var f = { who:'' }, ids = {};
     if (!n) return toast('В смете нет работ' + (f.who ? ' у этого мастера' : ''));
     html += '<p style="margin-top:14px">Всего по смете мастерам: <b>' + money(tot) + '</b>.</p><p>Оплата — еженедельно по пятницам за работы, принятые прорабом («✓» — уже выполнено). Объёмы уточняются по факту выполнения.</p><p>Ознакомлен: ____________________   Дата: ____________</p>';
     docOpen('Смета мастерам · объект № ' + o.num, html, 'smeta-masteram-' + o.num); }); }
+/* пакет на подписание: договор, смета, график, согласие ПД, акт ключей — распечатать одним файлом или отправить в кабинет на подпись */
+var PACK = [['contract', 'Договор подряда'], ['smeta', 'Смета — приложение №1'], ['graph', 'График работ — приложение №2'], ['pd', 'Согласие на обработку персональных данных'], ['keys', 'Акт приёма-передачи ключей']];
+function packBox(o){ o.pack = o.pack || { contract:1, smeta:1, graph:1, pd:1, keys:1, two:1 }; var P = o.pack;
+  var rows = PACK.map(function(d){ var c = h('input', { type:'checkbox', style:'flex:none;width:18px;height:18px' }); c.checked = !!P[d[0]]; c.onchange = function(){ P[d[0]] = c.checked ? 1 : 0; save(); };
+    var sent = (o.cdocs || []).filter(function(x){ return x.kind === d[0]; })[0];
+    return h('div', { class:'row', style:'gap:6px;align-items:center' }, [h('label', { class:'chk', style:'flex:1;margin:0' }, [c, h('span', { text:d[1] })]), sent ? h('small', { class:sent.cl ? 'ok' : 'muted', text:sent.cl ? 'подписан' : 'в кабинете' }) : null, btn('', 'Открыть', 'lt xs', function(){ docSink = null; makeDoc(d[0], o); })]); });
+  var two = h('input', { type:'checkbox', style:'flex:none;width:18px;height:18px' }); two.checked = !!P.two; two.onchange = function(){ P.two = two.checked ? 1 : 0; save(); };
+  return h('div', { class:'col', style:'gap:6px' }, [h('small', { class:'muted', text:'Пакет на подписание' })].concat(rows).concat([
+    h('label', { class:'chk', style:'margin:2px 0' }, [two, h('span', { text:'Печатать по 2 экземпляра (вам и заказчику)' })]),
+    btn('pdf', 'Распечатать пакет одним файлом', '', function(){ packPrint(o); }), btn('send', 'Отправить заказчику на подпись', 'lt', function(){ packSend(o); })])); }
+function packKinds(o){ var P = o.pack || {}; return PACK.filter(function(d){ return P[d[0]]; }).map(function(d){ return d[0]; }); }
+function packCapture(o, kinds){ var out = []; return kinds.reduce(function(pr, k){ return pr.then(function(){ return captureDoc(k, o).then(function(r){ out.push(r); }); }); }, Promise.resolve()).then(function(){ return out; }); }
+function packPrint(o){ var K = packKinds(o); if (!K.length) return toast('Отметьте документы');
+  packCapture(o, K).then(function(L){ if (!L.length) return; var head = L[0].html.slice(0, L[0].html.indexOf('<body>') + 6), n = (o.pack || {}).two ? 2 : 1, pages = [];
+    for (var c = 0; c < n; c++) L.forEach(function(r){ var a = r.html.indexOf('<div class="page">'), b = r.html.lastIndexOf('</body>'); pages.push(r.html.slice(a, b)); });
+    var html = head + '<div class="bar"><b>Пакет документов · объект №' + o.num + ' · ' + L.length + ' док.' + (n > 1 ? ' × 2 экз.' : '') + ' — «Печать» → «Сохранить как PDF»</b><button onclick="window.print()">Печать / PDF</button></div>' + pages.join('<div style="break-before:page;page-break-before:always"></div>') + '</body></html>';
+    var url = URL.createObjectURL(new Blob([html], { type:'text/html;charset=utf-8' })), w = window.open(url, '_blank');
+    if (!w){ download('paket-' + o.num + '.html', html, 'text/html;charset=utf-8'); toast('Окно заблокировано — пакет скачан файлом'); }
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); logA('№' + o.num + ': пакет документов на печать (' + L.length + ')'); }); }
+function packSend(o){ var K = packKinds(o); if (!K.length) return toast('Отметьте документы');
+  if (!REMOTE.ready()) return toast('Сначала подключите постоянный кабинет: Компания → «Постоянный кабинет клиента»');
+  if (!confirm('Отправить в кабинет заказчика на подпись: ' + K.map(function(k){ return PACK.filter(function(d){ return d[0] === k; })[0][1]; }).join(', ') + '?')) return;
+  var ready = o.cab ? Promise.resolve() : cabPublish(o, true), names = [];
+  ready.then(function(){ return packCapture(o, K); }).then(function(L){ return L.reduce(function(pr, r, i){ return pr.then(function(){ var x = { id:uid(), kind:K[i], t:r.t, at:new Date().toISOString(), sign:SIGN_KINDS.indexOf(K[i]) > -1, isp:{ fio:ispName(o), at:new Date().toISOString() } };
+      return sha256(r.html).then(function(hs){ x.hash = hs; return idbPut('doc', { id:x.id, html:r.html }); }).then(function(){ return cabFile(o, 'd/' + x.id, r.html, true); }).then(function(){ o.cdocs = o.cdocs || []; o.cdocs.unshift(x); names.push('«' + r.t + '»'); }); }); }, Promise.resolve()); })
+    .then(function(){ save(); logA('№' + o.num + ': в кабинет на подпись — ' + names.join(', ')); return cabPublish(o, true); })
+    .then(function(){ toast('Документы в кабинете заказчика: ' + names.length); offerNotify(o, 'Здравствуйте! В вашем кабинете документы на подпись: ' + names.join(', ') + '. ' + cabUrl(o)); go('obj', o.id + '|client'); })
+    .catch(function(e){ toast(e.message || String(e)); }); }
 function weekMon(d){ var x = new Date((d || today()) + 'T12:00:00'), w = x.getDay() || 7; x.setDate(x.getDate() - w + 1); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
 function mpayDoc(o){ var K = ctr(o), f = { from:K.lastMpay ? addDaysIso(K.lastMpay, 1) : weekMon(), to:today() };
   pick('Зарплата мастерам за период', [h('div', { class:'grid2' }, [field('С', inp(f, 'from', 'date')), field('По', inp(f, 'to', 'date'))]), h('small', { class:'muted', text:'В ведомость попадут строки сметы, отмеченные «Готово» в эти даты, с мастером и его ставкой. Строки без мастера — отдельным списком.' })], function(){
