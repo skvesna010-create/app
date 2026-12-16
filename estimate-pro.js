@@ -235,7 +235,7 @@ function estCustomWorkDlg(o, r, initial, initialSec){
   var add = btn('plus', 'Добавить в смету', '', function(){
     var rr = byId(o.rooms, roomId), t = section.value, nm = String(f.name || '').trim(); if (!nm) return toast('Впишите название работы'); if (!rr) return toast('Выберите помещение');
     if (t === '__new'){ var d = estCreate(o, newName.value); if (!d) return; t = d.id; }
-    var ln = { id:uid(), wid:'', name:nm, unit:f.unit || 'шт', price:+f.price || 0, mprice:+f.mprice || 0, geo:'', qty:+f.qty || 0, manual:true, who:'', done:false, note:String(f.note || '').trim() };
+    var ln = { id:uid(), wid:'', name:nm, unit:f.unit || 'шт', price:+f.price || 0, mprice:+f.mprice || Math.round((+f.price || 0) * (+S.set.mpPct || 0) / 100), geo:'', qty:+f.qty || 0, manual:true, who:'', done:false, note:String(f.note || '').trim() };
     estAssign(ln, t, o); rr.lines.push(ln); box.remove(); save(); estRefresh(); toast('Своя работа добавлена: ' + rr.name + ' → ' + estName(ln, o));
   });
   var box = dlg('Своя работа', [field('Название', name),

@@ -5005,8 +5005,14 @@ function payFri(){ if (!S || !S.set) return false; var ch = false;
   if (!S.payFriOks){ var o = (S.objs || []).filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
     if (o){ o.pay = 'fri'; var d = typeof dealOfObj === 'function' ? dealOfObj(o) : null; if (d) d.pay = 'fri'; S.payFriOks = 1; ch = true; } }
   if (ch) save(); return ch; }
-catPatch(); oksImport(); payFri();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); return n; }; }
+/* мастерам 60% от цены работы: справочник и открытые сметы, где ставки нет (один раз; свои ставки не трогаем) */
+function mp60(){ if (!S || !S.cat || S.mp60) return false; var n = 0, nl = 0;
+  S.cat.works.forEach(function(x){ if (+x.mprice > 0) return; x.mprice = Math.round((+x.price || 0) * 0.6); n++; });
+  (S.objs || []).forEach(function(o){ if (o.status === 'Сдан' || o.status === 'Отказ') return; (o.rooms || []).forEach(function(r){ (r.lines || []).forEach(function(l){ if (l.ty || +l.mprice > 0) return; l.mprice = Math.round((+l.price || 0) * 0.6); nl++; }); }); });
+  S.set.mpPct = 60; S.mp60 = 1; try { logA('Ставки мастерам 60% от цены: справочник — ' + n + ' работ, открытые сметы — ' + nl + ' строк'); } catch(e){}
+  save(); return true; }
+catPatch(); oksImport(); payFri(); mp60();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
