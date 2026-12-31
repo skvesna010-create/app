@@ -5055,6 +5055,24 @@ function oksDocDate(){ if (!S || !S.objs || S.oksDocDate) return false; var o = 
 /* Оксана: понятное название объекта вместо «Новый клиент» */
 function oksName(){ if (!S || !S.objs || S.oksName) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
   if (!o) return false; if (!o.name || /^новый клиент/i.test(o.name) || /^оксан/i.test(o.name) || o.name === (o.addr || '')) o.name = 'Ремонт двух санузлов и плитка на балконе'; S.oksName = 1; save(); return true; }
+/* расчёты к акту: цена договора, принято по актам, получено от Заказчика, к оплате по акту и остаток по договору */
+function actBalance(o, C, sum, to){ var acc = 0;
+  allLines(o, function(l){ return l.done && (!l.doneAt || l.doneAt.slice(0, 10) <= to); }).forEach(function(x){ acc += qty(x[1], x[0]) * lp(x[1], o); });
+  var prev = Math.max(0, acc - sum), paid = (o.pays || []).filter(function(p){ return p.kind === 'in' && (!p.d || p.d <= to); }).reduce(function(a, p){ return a + (+p.sum || 0); }, 0),
+    due = Math.max(0, acc - paid), over = Math.max(0, paid - acc), rest = Math.max(0, C.total - acc), R = function(t, v, b){ return '<tr' + (b ? ' class="tot"' : '') + '><td>' + t + '</td><td class="n">' + num(v, 0) + '</td></tr>'; };
+  return '<table style="width:auto;min-width:60%"><tr><th>Расчёты по договору</th><th class="n">Сумма, ₽</th></tr>' + R('Цена договора', C.total) + (prev ? R('Принято по предыдущим актам', prev) : '') + R('Принято по настоящему акту', sum) + R('Всего принято работ', acc) +
+    R('Получено от Заказчика', paid) + R('К оплате по настоящему акту', due, 1) + (over ? R('Получено сверх принятых работ', over) : '') + R('Остаток по договору (работы к выполнению)', rest, 1) + '</table>' +
+    '<p>К оплате по настоящему акту — <b>' + money(due) + '</b>' + (paid ? ' с учётом полученных от Заказчика ' + money(paid) : '') + '. Остаток по договору — <b>' + money(rest) + '</b>.</p>'; }
+/* Оксана: получено от Заказчика 15 000 ₽ (18.12.2026) — в деньги объекта, если его ещё нет */
+function oksPay1(){ if (!S || !S.objs || S.oksPay1) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o) return false; o.pays = o.pays || [];
+  if (!o.pays.some(function(p){ return p.kind === 'in' && +p.sum === 15000; })){ o.pays.push({ id:uid(), d:'2026-12-18', kind:'in', cat:'Оплата клиента', sum:15000, note:'Получено от Заказчика' }); try { logA('Оксана: записано поступление 15 000 ₽ от Заказчика (18.12.2026)'); } catch(e){} }
+  S.oksPay1 = 1; save(); return true; }
+/* Оксана: исполнитель — самозанятая Постных Ирина Александровна (не ООО): отдельное лицо в реквизитах, выбрано в её объекте. Другие объекты не трогаем */
+function oksEnt1(){ if (!S || !S.objs || S.oksEnt1) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o) return false; var L = ents(), e = L.filter(function(x){ return /постных/i.test(x.full || ''); })[0];
+  if (!e){ e = { id:uid(), kind:'sz', full:'Постных Ирина Александровна', inn:'', ogrn:'', kpp:'', dir:'', dirPos:'', basis:'', addr:'', pass:'', rs:'', bank:'', bik:'', ks:'', vat:'none', logo:'' }; L.push(e); }
+  o.ent = e.id; S.oksEnt1 = 1; try { logA('Оксана: исполнитель — самозанятая Постных Ирина Александровна'); } catch(e2){} save(); return true; }
 /* Оксана: выполнено по 30.12.2026 (со слов руководителя 31.12) — отметки «Готово» датой 30.12 для акта за 18.12–30.12. Чужие отметки не трогаем */
 var OKS_DONE = { 'Ванная':['Разводка воды к сантехнике и стиральной машине', 'Канализация для ванны, раковины, унитаза и машины', 'Очистка и грунтование стен и основания пола', 'Обмазочная гидроизоляция стен с обработкой углов', 'Гидроизоляция пола и примыканий к стенам', 'Разводка кабелей, монтаж розеток и выключателей'],
   'Санузел с душевой':['Разводка воды к душу, раковине и бачку унитаза', 'Канализация для трапа, раковины и унитаза', 'Очистка и грунтование стен и основания пола', 'Обмазочная гидроизоляция стен с обработкой углов', 'Гидроизоляция пола и примыканий к стенам', 'Разводка кабелей, монтаж розеток и выключателей', 'Формирование подиума из раствора с уклоном к трапу', 'Монтаж душевого трапа и соединение со сливом'] };
@@ -5063,8 +5081,8 @@ function oksDone1(){ if (!S || !S.objs || S.oksDone1) return false; var o = S.ob
   (o.rooms || []).forEach(function(r){ var L = OKS_DONE[r.name]; if (!L) return; (r.lines || []).forEach(function(l){ if (L.indexOf(l.name) < 0 || l.done) return; l.done = true; l.doneAt = '2026-12-30'; n++; }); });
   S.oksDone1 = 1; try { logA('Оксана: отмечено «Готово» ' + n + ' работ на 30.12.2026 — акт № 1 за 18.12–30.12'); } catch(e){}
   save(); return true; }
-catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); return n; }; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); oksPay1(); oksEnt1();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); oksPay1(); oksEnt1(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
@@ -5698,7 +5716,7 @@ function periodAct(o){ var K = ctr(o), f = { from:K.lastAct ? addDaysIso(K.lastA
     var tb = worksTable(rows, o); K.lastAct = f.to; K.actN = (K.actN || 0) + 1; save();
     docOpen('Акт выполненных работ №' + K.actN, '<h1>Акт выполненных работ № ' + K.actN + '</h1><div class="c">за период с ' + ldate(f.from) + ' по ' + ldate(f.to) + ' к договору ' + cn + '</div>' + cityDate(f.to, 1) +
       '<p>' + partyIsp() + ', и ' + partyZak(cl) + ', составили настоящий акт о том, что Подрядчик выполнил, а Заказчик принял следующие Работы на Объекте по адресу: <b>' + addr + '</b>:</p>' + tb.html +
-      '<p>Стоимость Работ по настоящему акту — <b>' + money(tb.sum) + '</b>.</p>' +
+      '<p>Стоимость Работ по настоящему акту — <b>' + money(tb.sum) + '</b>.</p>' + actBalance(o, C, tb.sum, f.to) +
       '<p>Работы осмотрены Заказчиком в порядке Приложения №3 к договору. Замечания: ' + (f.note ? '<b>' + esc(f.note) + '</b>' : blank('', 420) + ' (если замечаний нет — «нет»)') + '.</p>' +
       '<p>Работы, по которым есть замечания, оплачиваются после их устранения (п. 9.3 договора). Остальные Работы подлежат оплате в порядке раздела 4 договора.</p>' + sigBlock(cl), 'akt-' + o.num + '-' + K.actN); }); }
 /* ведомость зарплаты мастерам за период: работы, отмеченные «Готово», по каждому мастеру; по умолчанию — неделя до пятницы */
