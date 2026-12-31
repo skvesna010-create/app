@@ -5058,16 +5058,22 @@ function oksName(){ if (!S || !S.objs || S.oksName) return false; var o = S.objs
 /* расчёты к акту: цена договора, принято по актам, получено от Заказчика, к оплате по акту и остаток по договору */
 function actBalance(o, C, sum, to){ var acc = 0;
   allLines(o, function(l){ return l.done && (!l.doneAt || l.doneAt.slice(0, 10) <= to); }).forEach(function(x){ acc += qty(x[1], x[0]) * lp(x[1], o); });
-  var prev = Math.max(0, acc - sum), paid = (o.pays || []).filter(function(p){ return p.kind === 'in' && (!p.d || p.d <= to); }).reduce(function(a, p){ return a + (+p.sum || 0); }, 0),
-    due = Math.max(0, acc - paid), over = Math.max(0, paid - acc), rest = Math.max(0, C.total - acc), R = function(t, v, b){ return '<tr' + (b ? ' class="tot"' : '') + '><td>' + t + '</td><td class="n">' + num(v, 0) + '</td></tr>'; };
+  /* поступления с отметкой «зачесть в последнем акте» (p.last) не уменьшают оплату по промежуточным актам — только когда работы по договору выполнены полностью */
+  var rest = Math.max(0, C.total - acc), ins = (o.pays || []).filter(function(p){ return p.kind === 'in' && (!p.d || p.d <= to); }), sm = function(L){ return L.reduce(function(a, p){ return a + (+p.sum || 0); }, 0); },
+    held = rest > 0.5 ? sm(ins.filter(function(p){ return p.last; })) : 0, paid = sm(ins) - held, prev = Math.max(0, acc - sum),
+    due = Math.max(0, acc - paid), over = Math.max(0, paid - acc), R = function(t, v, b){ return '<tr' + (b ? ' class="tot"' : '') + '><td>' + t + '</td><td class="n">' + num(v, 0) + '</td></tr>'; };
   return '<table style="width:auto;min-width:60%"><tr><th>Расчёты по договору</th><th class="n">Сумма, ₽</th></tr>' + R('Цена договора', C.total) + (prev ? R('Принято по предыдущим актам', prev) : '') + R('Принято по настоящему акту', sum) + R('Всего принято работ', acc) +
-    R('Получено от Заказчика', paid) + R('К оплате по настоящему акту', due, 1) + (over ? R('Получено сверх принятых работ', over) : '') + R('Остаток по договору (работы к выполнению)', rest, 1) + '</table>' +
-    '<p>К оплате по настоящему акту — <b>' + money(due) + '</b>' + (paid ? ' с учётом полученных от Заказчика ' + money(paid) : '') + '. Остаток по договору — <b>' + money(rest) + '</b>.</p>'; }
+    (paid ? R('Оплачено Заказчиком по актам', paid) : '') + R('К оплате по настоящему акту', due, 1) + (over ? R('Оплачено сверх принятых работ', over) : '') + R('Остаток по договору (работы к выполнению)', rest, 1) + (held ? R('Получено от Заказчика, зачитывается в последнем акте', held) : '') + '</table>' +
+    '<p>К оплате по настоящему акту — <b>' + money(due) + '</b>. Остаток по договору — <b>' + money(rest) + '</b>.' + (held ? ' Полученные от Заказчика ' + money(held) + ' зачитываются в последнем акте.' : '') + '</p>'; }
 /* Оксана: получено от Заказчика 15 000 ₽ (18.12.2026) — в деньги объекта, если его ещё нет */
 function oksPay1(){ if (!S || !S.objs || S.oksPay1) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
   if (!o) return false; o.pays = o.pays || [];
-  if (!o.pays.some(function(p){ return p.kind === 'in' && +p.sum === 15000; })){ o.pays.push({ id:uid(), d:'2026-12-18', kind:'in', cat:'Оплата клиента', sum:15000, note:'Получено от Заказчика' }); try { logA('Оксана: записано поступление 15 000 ₽ от Заказчика (18.12.2026)'); } catch(e){} }
+  if (!o.pays.some(function(p){ return p.kind === 'in' && +p.sum === 15000; })){ o.pays.push({ id:uid(), d:'2026-12-18', kind:'in', cat:'Оплата клиента', sum:15000, note:'Получено от Заказчика — зачесть в последнем акте', last:true }); try { logA('Оксана: записано поступление 15 000 ₽ от Заказчика (18.12.2026)'); } catch(e){} }
   S.oksPay1 = 1; save(); return true; }
+/* Оксана: 15 000 ₽ зачитываются в последнем акте, а не в еженедельных (если запись уже была создана раньше) */
+function oksPay2(){ if (!S || !S.objs || S.oksPay2) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o) return false; (o.pays || []).forEach(function(p){ if (p.kind === 'in' && +p.sum === 15000){ p.last = true; if (!/последнем акте/.test(p.note || '')) p.note = (p.note ? p.note + ' — ' : '') + 'зачесть в последнем акте'; } });
+  S.oksPay2 = 1; save(); return true; }
 /* Оксана: исполнитель — самозанятая Постных Ирина Александровна (не ООО): отдельное лицо в реквизитах, выбрано в её объекте. Другие объекты не трогаем */
 function oksEnt1(){ if (!S || !S.objs || S.oksEnt1) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
   if (!o) return false; var L = ents(), e = L.filter(function(x){ return /постных/i.test(x.full || ''); })[0];
@@ -5081,8 +5087,8 @@ function oksDone1(){ if (!S || !S.objs || S.oksDone1) return false; var o = S.ob
   (o.rooms || []).forEach(function(r){ var L = OKS_DONE[r.name]; if (!L) return; (r.lines || []).forEach(function(l){ if (L.indexOf(l.name) < 0 || l.done) return; l.done = true; l.doneAt = '2026-12-30'; n++; }); });
   S.oksDone1 = 1; try { logA('Оксана: отмечено «Готово» ' + n + ' работ на 30.12.2026 — акт № 1 за 18.12–30.12'); } catch(e){}
   save(); return true; }
-catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); oksPay1(); oksEnt1();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); oksPay1(); oksEnt1(); return n; }; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); oksPay1(); oksPay2(); oksEnt1();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); oksPay1(); oksPay2(); oksEnt1(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
