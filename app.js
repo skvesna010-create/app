@@ -3355,7 +3355,7 @@ function vatText(co, total){ if (co.vat === '20') return 'в том числе �
 function cname(cl){ return cl.kind && cl.kind !== 'fl' ? (cl.org || cl.name) : cl.name; }
 function partyIsp(){ var c = CO || entCo(null);
   if (c.kind === 'ip') return 'Индивидуальный предприниматель <b>' + esc(c.full) + '</b>, ОГРНИП ' + blank(c.ogrn, 140) + ', ИНН ' + blank(c.inn, 120) + ', именуемый(ая) в дальнейшем «Подрядчик»';
-  if (c.kind === 'sz') return 'гражданин(ка) РФ <b>' + esc(c.full) + '</b>, ИНН ' + blank(c.inn, 120) + ', паспорт ' + blank(c.pass, 120) + ', применяющий(ая) специальный налоговый режим «Налог на профессиональный доход», именуемый(ая) в дальнейшем «Подрядчик»';
+  if (c.kind === 'sz') return 'гражданин(ка) РФ <b>' + esc(c.full) + '</b>, ИНН ' + blank(c.inn, 120) + (c.pass ? ', паспорт ' + esc(c.pass) : '') + ', применяющий(ая) специальный налоговый режим «Налог на профессиональный доход», именуемый(ая) в дальнейшем «Подрядчик»';
   return '<b>' + esc(c.full) + '</b>, ИНН ' + blank(c.inn, 110) + (c.kpp ? ', КПП ' + esc(c.kpp) : '') + ', ОГРН ' + blank(c.ogrn, 130) + ', в лице ' + esc(c.dirPos || 'директора') + ' ' + blank(c.dir) + ', действующего на основании ' + esc(c.basis || 'Устава') + ', именуемое в дальнейшем «Подрядчик»'; }
 function partyZak(cl){
   if (cl.kind === 'ooo') return '<b>' + esc(cl.org || cl.name) + '</b>, ИНН ' + blank(cl.inn, 110) + (cl.kpp ? ', КПП ' + esc(cl.kpp) : '') + ', ОГРН ' + blank(cl.ogrn, 130) + ', в лице ' + esc(cl.dirPos || 'директора') + ' ' + blank(cl.dir) + ', действующего на основании ' + esc(cl.basis || 'Устава') + ', именуемое в дальнейшем «Заказчик»';
@@ -3442,7 +3442,7 @@ function tabDocs(w, o){
   if (!K.num) K.num = o.num + '/' + new Date().getFullYear().toString().slice(2); if (!K.date) K.date = today();
   if (!o.ent) o.ent = entOf(o).id;
   var e = entOf(o), miss = [];
-  if (!e.inn) miss.push('ИНН исполнителя'); if (e.kind === 'ooo' && !e.dir) miss.push('директор исполнителя'); if (e.kind === 'sz' && !e.pass) miss.push('паспорт самозанятого');
+  if (!e.inn) miss.push('ИНН исполнителя'); if (e.kind === 'ooo' && !e.dir) miss.push('директор исполнителя');
   if (!cl.kind || cl.kind === 'fl'){ if (!cl.pass) miss.push('паспорт клиента'); if (!cl.reg) miss.push('адрес регистрации клиента'); } else { if (!cl.org) miss.push('название заказчика'); if (!cl.inn) miss.push('ИНН заказчика'); }
   var C = objCalc(o);
   w.appendChild(card('От кого и с кем договор', [h('div', { class:'grid4' }, [field('Исполнитель (от кого договор)', sel(o, 'ent', ents().map(function(x){ return [x.id, EK[x.kind] + ' · ' + (x.full || 'без названия')]; }), function(){ go('obj', o.id + '|docs'); })), field('№ договора', inp(K, 'num')), field('Дата договора', inp(K, 'date', 'date')), h('div', { class:'f' }, [h('span', { class:'fl', text:' ' }), btn('gear', 'Наши юрлица', 'lt', function(){ go('company'); })])]),
