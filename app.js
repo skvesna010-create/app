@@ -3416,7 +3416,7 @@ function docOpen(titleText, body, fileName){
 var DOC_O = null;
 function objLabel(o){ var a = (o.addr || '').trim(), n = (o.name || '').trim(); if (/^новый клиент/i.test(n) || n === a) n = ''; return a && n ? a + ' — ' + n : (a || n || '—'); }
 function docDay(o){ o = o || DOC_O; return o && o.docDate ? o.docDate : today(); }
-function cityDate(d){ if (DOC_O && DOC_O.docDate && d === today()) d = DOC_O.docDate; return '<div class="row2"><span>г. ' + esc(S.co.city || 'Екатеринбург') + '</span><span>' + ldate(d) + '</span></div>'; }
+function cityDate(d, exact){ if (!exact && DOC_O && DOC_O.docDate && d === today()) d = DOC_O.docDate; return '<div class="row2"><span>г. ' + esc(S.co.city || 'Екатеринбург') + '</span><span>' + ldate(d) + '</span></div>'; }
 function worksTable(rows, o, withTot){ var t = 0, n = 0; var h2 = '<table><tr><th>№</th><th>Наименование работ</th><th>Ед.</th><th class="n">Кол-во</th><th class="n">Цена, ₽</th><th class="n">Сумма, ₽</th></tr>' + rows.map(function(x){ var q = qty(x[1], x[0]), s = q * lp(x[1], o); t += s; return '<tr><td class="c">' + (++n) + '</td><td>' + esc(x[1].name) + (x[0].name ? ' <small>(' + esc(x[0].name) + ')</small>' : '') + '</td><td class="c">' + esc(x[1].unit) + '</td><td class="n">' + num(q) + '</td><td class="n">' + num(lp(x[1], o), 0) + '</td><td class="n">' + num(s, 0) + '</td></tr>'; }).join('') + (withTot !== false ? '<tr class="tot"><td colspan="5">Итого</td><td class="n">' + num(t, 0) + '</td></tr>' : '') + '</table>'; return { html:h2, sum:t }; }
 function allLines(o, f){ var L = []; o.rooms.forEach(function(r){ r.lines.forEach(function(l){ if (!f || f(l)) L.push([r, l]); }); }); return L; }
 function gantt(o){ var st = o.stages.filter(function(s){ return s.plan; }), start = o.start || (st[0] && st[0].plan) || today(), end = o.end || (st.length ? st[st.length - 1].plan : today()); var a = new Date(start).getTime(), b = Math.max(new Date(end).getTime(), a + 864e5), prev = a;
@@ -5055,8 +5055,16 @@ function oksDocDate(){ if (!S || !S.objs || S.oksDocDate) return false; var o = 
 /* Оксана: понятное название объекта вместо «Новый клиент» */
 function oksName(){ if (!S || !S.objs || S.oksName) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
   if (!o) return false; if (!o.name || /^новый клиент/i.test(o.name) || /^оксан/i.test(o.name) || o.name === (o.addr || '')) o.name = 'Ремонт двух санузлов и плитка на балконе'; S.oksName = 1; save(); return true; }
-catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName();
-if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); return n; }; }
+/* Оксана: выполнено по 30.12.2026 (со слов руководителя 31.12) — отметки «Готово» датой 30.12 для акта за 18.12–30.12. Чужие отметки не трогаем */
+var OKS_DONE = { 'Ванная':['Разводка воды к сантехнике и стиральной машине', 'Канализация для ванны, раковины, унитаза и машины', 'Очистка и грунтование стен и основания пола', 'Обмазочная гидроизоляция стен с обработкой углов', 'Гидроизоляция пола и примыканий к стенам', 'Разводка кабелей, монтаж розеток и выключателей'],
+  'Санузел с душевой':['Разводка воды к душу, раковине и бачку унитаза', 'Канализация для трапа, раковины и унитаза', 'Очистка и грунтование стен и основания пола', 'Обмазочная гидроизоляция стен с обработкой углов', 'Гидроизоляция пола и примыканий к стенам', 'Разводка кабелей, монтаж розеток и выключателей', 'Формирование подиума из раствора с уклоном к трапу', 'Монтаж душевого трапа и соединение со сливом'] };
+function oksDone1(){ if (!S || !S.objs || S.oksDone1) return false; var o = S.objs.filter(function(x){ return /оксан/i.test(x.name || '') || /оксан/i.test((client(x.cid) || {}).name || ''); })[0];
+  if (!o || !(o.rooms || []).some(function(r){ return (r.lines || []).length; })) return false; var n = 0;
+  (o.rooms || []).forEach(function(r){ var L = OKS_DONE[r.name]; if (!L) return; (r.lines || []).forEach(function(l){ if (L.indexOf(l.name) < 0 || l.done) return; l.done = true; l.doneAt = '2026-12-30'; n++; }); });
+  S.oksDone1 = 1; try { logA('Оксана: отмечено «Готово» ' + n + ' работ на 30.12.2026 — акт № 1 за 18.12–30.12'); } catch(e){}
+  save(); return true; }
+catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1();
+if (typeof applyRecs === 'function'){ var applyRecsQ = applyRecs; applyRecs = function(L, st){ var n = applyRecsQ(L, st); catPatch(); oksImport(); payFri(); mp60(); oksDates(); oksDesign(); oksRound(); oksMat(); oksDocDate(); oksName(); oksDone1(); return n; }; }
 
 /* ================= СМЕТА: быстрый поиск, отмена, навигатор, выделение, перетаскивание ================= */
 var SM = { o:null }, SMQ = {}, WH = {};
@@ -5680,13 +5688,15 @@ function memoHtml(o, inContract){ var K = ctr(o), cn = '№ ' + esc(K.num) + ' �
     dP('9', 'При появлении трещин, протечек, отслоений сообщите Подрядчику через Каналы связи, приложив фото, и не устраняйте недостаток самостоятельно до осмотра — иначе определить его причину может быть невозможно.') +
     (inContract ? '<div class="sig2"><div>Подрядчик ____________________</div><div>Заказчик ____________________</div></div>' : sigBlock(cl)); }
 /* акт за период: работы, отмеченные «Готово» в выбранные даты */
-function periodAct(o){ var K = ctr(o), last = K.lastAct || o.start || '', f = { from:last ? addDaysIso(last, 1) : '', to:today(), note:'' };
+function periodAct(o){ var K = ctr(o), f = { from:K.lastAct ? addDaysIso(K.lastAct, 1) : (o.start || ''), to:today(), note:'' };
+  /* «по» — дата последней отметки «Готово», ещё не попавшей в акт (если она раньше сегодняшнего дня) */
+  var lastDone = ''; allLines(o, function(l){ if (l.done && l.doneAt && (!K.lastAct || l.doneAt > K.lastAct) && l.doneAt > lastDone) lastDone = l.doneAt.slice(0, 10); return false; }); if (lastDone && lastDone < f.to) f.to = lastDone;
   pick('Акт выполненных работ за период', [h('div', { class:'grid2' }, [field('С', inp(f, 'from', 'date')), field('По', inp(f, 'to', 'date'))]), h('small', { class:'muted', text:'В акт попадут строки сметы, отмеченные «Готово» в эти даты. Строки без даты отметки попадут в первый акт.' }), field('Замечания Заказчика (если есть)', inp(f, 'note'))], function(){
     var cl = client(o.cid), C = objCalc(o), cn = '№ ' + esc(K.num) + ' от ' + ldate(K.date), addr = esc(o.addr || cl.addr || o.name);
     var rows = allLines(o, function(l){ if (!l.done) return false; var d = l.doneAt || ''; if (!d) return !K.lastAct; return (!f.from || d >= f.from) && (!f.to || d <= f.to); });
     if (!rows.length) return toast('За эти даты нет работ, отмеченных «Готово»');
     var tb = worksTable(rows, o); K.lastAct = f.to; K.actN = (K.actN || 0) + 1; save();
-    docOpen('Акт выполненных работ №' + K.actN, '<h1>Акт выполненных работ № ' + K.actN + '</h1><div class="c">за период с ' + ldate(f.from) + ' по ' + ldate(f.to) + ' к договору ' + cn + '</div>' + cityDate(f.to) +
+    docOpen('Акт выполненных работ №' + K.actN, '<h1>Акт выполненных работ № ' + K.actN + '</h1><div class="c">за период с ' + ldate(f.from) + ' по ' + ldate(f.to) + ' к договору ' + cn + '</div>' + cityDate(f.to, 1) +
       '<p>' + partyIsp() + ', и ' + partyZak(cl) + ', составили настоящий акт о том, что Подрядчик выполнил, а Заказчик принял следующие Работы на Объекте по адресу: <b>' + addr + '</b>:</p>' + tb.html +
       '<p>Стоимость Работ по настоящему акту — <b>' + money(tb.sum) + '</b>.</p>' +
       '<p>Работы осмотрены Заказчиком в порядке Приложения №3 к договору. Замечания: ' + (f.note ? '<b>' + esc(f.note) + '</b>' : blank('', 420) + ' (если замечаний нет — «нет»)') + '.</p>' +
