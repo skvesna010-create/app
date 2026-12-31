@@ -3357,18 +3357,20 @@ function partyIsp(){ var c = CO || entCo(null);
   if (c.kind === 'ip') return 'Индивидуальный предприниматель <b>' + esc(c.full) + '</b>, ОГРНИП ' + blank(c.ogrn, 140) + ', ИНН ' + blank(c.inn, 120) + ', именуемый(ая) в дальнейшем «Подрядчик»';
   if (c.kind === 'sz') return 'гражданин(ка) РФ <b>' + esc(c.full) + '</b>, ИНН ' + blank(c.inn, 120) + (c.pass ? ', паспорт ' + esc(c.pass) : '') + ', применяющий(ая) специальный налоговый режим «Налог на профессиональный доход», именуемый(ая) в дальнейшем «Подрядчик»';
   return '<b>' + esc(c.full) + '</b>, ИНН ' + blank(c.inn, 110) + (c.kpp ? ', КПП ' + esc(c.kpp) : '') + ', ОГРН ' + blank(c.ogrn, 130) + ', в лице ' + esc(c.dirPos || 'директора') + ' ' + blank(c.dir) + ', действующего на основании ' + esc(c.basis || 'Устава') + ', именуемое в дальнейшем «Подрядчик»'; }
+/* ФИО заказчика: если записано только имя — места для фамилии (перед) и отчества (после) вписать от руки */
+function fioZak(cl, bold){ var n = String(cl.name || '').trim(), one = n && !/\s/.test(n), v = bold ? '<b>' + esc(n) + '</b>' : esc(n); return one ? blank('', 130) + ' ' + v + ' ' + blank('', 130) : v; }
 function partyZak(cl){
   if (cl.kind === 'ooo') return '<b>' + esc(cl.org || cl.name) + '</b>, ИНН ' + blank(cl.inn, 110) + (cl.kpp ? ', КПП ' + esc(cl.kpp) : '') + ', ОГРН ' + blank(cl.ogrn, 130) + ', в лице ' + esc(cl.dirPos || 'директора') + ' ' + blank(cl.dir) + ', действующего на основании ' + esc(cl.basis || 'Устава') + ', именуемое в дальнейшем «Заказчик»';
   if (cl.kind === 'ip') return 'Индивидуальный предприниматель <b>' + esc(cl.org || cl.name) + '</b>, ОГРНИП ' + blank(cl.ogrn, 140) + ', ИНН ' + blank(cl.inn, 120) + ', именуемый(ая) в дальнейшем «Заказчик»';
-  return 'гражданин(ка) <b>' + esc(cl.name) + '</b>, паспорт ' + blank(cl.pass, 120) + ', выдан ' + blank(cl.passBy, 220) + ', зарегистрирован(а) по адресу: ' + blank(cl.reg, 260) + ', именуемый(ая) в дальнейшем «Заказчик»'; }
+  return 'гражданин(ка) ' + fioZak(cl, 1) + ', паспорт ' + blank(cl.pass, 120) + ', выдан ' + blank(cl.passBy, 220) + ', зарегистрирован(а) по адресу: ' + blank(cl.reg, 260) + ', именуемый(ая) в дальнейшем «Заказчик»'; }
 function reqLines(x, isClient){ var L = [];
-  if (isClient && (!x.kind || x.kind === 'fl')){ L.push(esc(x.name)); L.push('Паспорт ' + blank(x.pass, 100)); L.push('Адрес: ' + blank(x.reg, 180)); }
+  if (isClient && (!x.kind || x.kind === 'fl')){ L.push(fioZak(x)); L.push('Паспорт ' + blank(x.pass, 100)); L.push('Адрес: ' + blank(x.reg, 180)); }
   else { L.push(esc(isClient ? (x.org || x.name) : x.full)); var ids = [x.inn ? 'ИНН ' + esc(x.inn) : '', x.kpp ? 'КПП ' + esc(x.kpp) : '', x.ogrn ? (x.kind === 'ooo' ? 'ОГРН ' : x.kind === 'ip' ? 'ОГРНИП ' : '') + esc(x.ogrn) : ''].filter(Boolean).join(', '); if (ids) L.push(ids); if (!isClient && x.kind === 'sz') L.push('Плательщик налога на профессиональный доход'); var ad = isClient ? (x.addrJ || x.reg) : x.addr; if (ad) L.push('Адрес: ' + esc(ad)); if (x.rs) L.push('р/с ' + esc(x.rs) + (x.bank ? ' в ' + esc(x.bank) : '') + (x.bik ? ', БИК ' + esc(x.bik) : '') + (x.ks ? ', к/с ' + esc(x.ks) : '')); }
   if (x.phone) L.push('Тел.: ' + esc(x.phone)); return L.join('<br>'); }
 function signLine(x, isClient){ var k = x.kind || 'fl';
   if (k === 'ooo') return esc(x.dirPos ? x.dirPos.replace(/а$/, '') : 'Директор') + ' ____________ / ' + blank(x.dir, 120) + '<br><small>М. П.</small>';
   if (k === 'ip') return 'ИП ____________ / ' + esc(isClient ? (x.org || x.name) : x.full) + '<br><small>М. П. (при наличии)</small>';
-  return '____________ / ' + esc(isClient ? x.name : x.full); }
+  return '____________ / ' + (isClient ? (/\s/.test(String(x.name || '').trim()) ? esc(x.name) : blank('', 90) + ' ' + esc(x.name)) : esc(x.full)); }
 function sigBlock(cl){ var c = CO || entCo(null); return '<div class="sig2"><div><b>Подрядчик</b><p>' + reqLines(c, false) + '</p><div class="ln2">' + signLine(c, false) + '</div></div><div><b>Заказчик</b><p>' + reqLines(cl, true) + '</p><div class="ln2">' + signLine(cl, true) + '</div></div></div>'; }
 function logoPick(target, key, after){ var fi = h('input', { type:'file', accept:'image/*', hidden:true }); fi.onchange = function(){ var f = fi.files[0]; if (!f) return; var img = new Image(); img.onload = function(){ var k = Math.min(1, 320 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); target[key] = cv.toDataURL('image/png'); save(); after(); }; img.src = URL.createObjectURL(f); }; document.body.appendChild(fi); fi.click(); setTimeout(function(){ fi.remove(); }, 60000); }
 function entCard(e, i){
